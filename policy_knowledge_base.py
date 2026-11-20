@@ -1,0 +1,81 @@
+"""
+Enterprise Policy Knowledge Base
+Bridges QdrantHybridEngine into the Multi-Agent Swarm for Dual-Vector Policy Retrieval.
+"""
+
+from hybrid_search_engine import QdrantHybridEngine
+
+CORPORATE_POLICY_DOCUMENTS = [
+    {
+        "id": 1,
+        "title": "Policy Rule SEC-401: Meals and Daily Per-Diem Allowances",
+        "content": (
+            "Tokyo business travel maximum per-diem allowance is capped at $100 USD/day. "
+            "London and New York destinations cap at $120 USD/day. All other global destinations "
+            "cap at $75 USD/day for meals and incidental expenses."
+        ),
+        "metadata": {"department": "compliance", "policy_code": "sec-401"},
+    },
+    {
+        "id": 2,
+        "title": "Policy Rule SEC-402: Flight Class and Booking Governance",
+        "content": (
+            "Flights with total duration under 6 hours must be booked in standard Economy class. "
+            "Flights exceeding 6 hours are eligible for Premium Economy. Business class tickets "
+            "strictly require explicit Vice President (VP) written approval prior to booking."
+        ),
+        "metadata": {"department": "travel", "policy_code": "sec-402"},
+    },
+    {
+        "id": 3,
+        "title": "Policy Rule SEC-403: Lodging and Hotel Caps",
+        "content": (
+            "The corporate standard maximum hotel lodging allowance is $250 USD per night, "
+            "inclusive of all local lodging taxes and booking fees. Luxury suites are prohibited."
+        ),
+        "metadata": {"department": "compliance", "policy_code": "sec-403"},
+    },
+    {
+        "id": 4,
+        "title": "Policy Rule FIN-501: Mandatory Expenditure Approval Thresholds",
+        "content": (
+            "Corporate General Financial Governance Rule: Any business trip itinerary whose "
+            "projected grand total expenditure exceeds $2,500 USD strictly requires written "
+            "financial approval and audit sign-off from the Department Finance Lead."
+        ),
+        "metadata": {"department": "finance", "policy_code": "fin-501"},
+    },
+]
+
+_policy_engine: QdrantHybridEngine | None = None
+
+
+def get_policy_engine() -> QdrantHybridEngine:
+    """Singleton getter that initializes and auto-populates the policy collection."""
+    global _policy_engine
+    if _policy_engine is None:
+        _policy_engine = QdrantHybridEngine(
+            collection_name="enterprise_policy_kb",
+            db_path="./qdrant_storage",
+            vector_size=768,
+        )
+        stats = _policy_engine.get_telemetry()
+        if stats.get("total_points", 0) == 0:
+            _policy_engine.index_batch(CORPORATE_POLICY_DOCUMENTS)
+    return _policy_engine
+
+
+def search_policy_knowledge_base(query: str, limit: int = 2) -> str:
+    """Executes native hybrid search over corporate policies and formats text for LLM workers."""
+    engine = get_policy_engine()
+    hits = engine.hybrid_search(query=query, limit=limit)
+    if not hits:
+        return "No matching corporate policy found for this query."
+
+    formatted_sections = []
+    for hit in hits:
+        title = hit.get("title", "")
+        content = hit.get("content", "")
+        formatted_sections.append(f"[{title}]\n{content}")
+
+    return "\n\n".join(formatted_sections)
