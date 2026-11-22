@@ -22,6 +22,8 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import create_react_agent
 from pydantic import BaseModel
 
+from policy_knowledge_base import search_policy_knowledge_base
+
 load_dotenv()
 
 llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", max_retries=2, timeout=30)
@@ -55,59 +57,10 @@ def calculate_trip_budget(daily_allowance: float, days: int, flight_cost: float)
     )
 
 
-COMPANY_POLICIES = {
-    "meal_allowance": (
-        "Policy Rule SEC-401 (Meals & Per Diem): Tokyo max per diem is $100 USD/day. "
-        "London and New York max is $120 USD/day. All other destinations cap at $75 USD/day."
-    ),
-    "flight_policy": (
-        "Policy Rule SEC-402 (Flight Bookings): Flights under 6 hours must be Economy. "
-        "Flights exceeding 6 hours allow Premium Economy. Business class requires VP sign-off."
-    ),
-    "lodging_caps": (
-        "Policy Rule SEC-403 (Lodging): Standard maximum hotel allowance is $250 USD/night inclusive of tax."
-    ),
-    "expense_threshold": (
-        "Corporate General Travel Rule: Any trip whose grand total exceeds $2,500 USD "
-        "requires explicit written approval from the Department Finance Lead."
-    ),
-}
-
-
 @tool
 def search_company_policy(query: str) -> str:
-    """Search internal corporate travel policies, per-diem limits, and approval rules."""
-    stop_words = {
-        "what",
-        "is",
-        "the",
-        "for",
-        "in",
-        "a",
-        "an",
-        "to",
-        "of",
-        "and",
-        "our",
-        "company",
-        "policy",
-        "travel",
-        "rules",
-    }
-    query_words = [w for w in query.lower().split() if w not in stop_words]
-    scored_matches = []
-    for category, text in COMPANY_POLICIES.items():
-        score = sum(
-            1 for w in query_words if w in text.lower() or w in category.lower()
-        )
-        if score > 0:
-            scored_matches.append((score, f"[{category.upper()}]: {text}"))
-
-    scored_matches.sort(key=lambda x: x[0], reverse=True)
-    if scored_matches:
-        return "\n\n".join(rule for _, rule in scored_matches)
-
-    return "No matching corporate policy found for this query."
+    """Search internal corporate travel policies, per-diem limits, and approval rules via Qdrant Hybrid Search."""
+    return search_policy_knowledge_base(query)
 
 
 def get_trimmed_history(messages: list) -> list:
