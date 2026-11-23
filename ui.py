@@ -14,6 +14,7 @@ from multi_agent_supervisor import (
     is_new_thread,
 )
 from qdrant_manager import QdrantSemanticCache
+from policy_knowledge_base import get_policy_engine
 
 
 def sanitize_for_cache(text: str) -> str:
@@ -34,6 +35,14 @@ def load_cache():
 
 cache = load_cache()
 
+
+@st.cache_resource
+def load_policy_kb():
+    return get_policy_engine()
+
+
+policy_kb = load_policy_kb()
+
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
@@ -52,6 +61,18 @@ with st.sidebar:
         st.metric("Vector Space", f"HNSW ({stats.get('vector_size', 768)}D)")
     st.caption(
         f"Engine: **Qdrant (Disk)** · Status: **{stats.get('status', 'healthy')}** · Threshold: **{stats.get('similarity_threshold', 0.85) * 100:.0f}%**"
+    )
+    st.markdown("---")
+
+    st.subheader("Hybrid Policy KB")
+    kb_stats = policy_kb.get_telemetry()
+    kb_col1, kb_col2 = st.columns(2)
+    with kb_col1:
+        st.metric("Policy Docs", kb_stats.get("total_points", 0))
+    with kb_col2:
+        st.metric("Dual-Vector", "Dense + Sparse")
+    st.caption(
+        f"Engine: **Qdrant Hybrid** · Status: **{kb_stats.get('status', 'green')}** · Fusion: **RRF**"
     )
     st.markdown("---")
 
