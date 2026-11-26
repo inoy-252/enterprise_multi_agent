@@ -9,3 +9,4 @@ uvicorn
 streamlit
 qdrant-client
 google-genai
+pytest>=8.0.0

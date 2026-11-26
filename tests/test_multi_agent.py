@@ -1,0 +1,122 @@
+"""
+Automated Test Suite for Enterprise Multi-Agent System
+Tests API schema validation, greeting sanitization, health endpoints,
+and Corporate Policy Knowledge Base structure.
+Hermetic & Offline: Uses mocked dependencies so no live LLM or API keys are required.
+"""
+
+import os
+import unittest
+from unittest.mock import MagicMock, patch
+from pydantic import ValidationError
+
+# Set mock API key before loading application modules
+os.environ["GEMINI_API_KEY"] = "mock-key-for-hermetic-testing"
+
+# Mock Google GenAI client during import time so QdrantSemanticCache doesn't make external network calls
+with patch("google.genai.Client"):
+    from api import sanitize_for_cache, health_check, ChatRequest, ChatResponse
+    import policy_knowledge_base as pkb
+
+
+class TestAPISanitizationAndSchemas(unittest.TestCase):
+    """Unit tests for FastAPI schemas, healthcheck, and semantic cache sanitization."""
+
+    def test_health_check_endpoint(self):
+        """Verify health check returns 200-style healthy status and service name."""
+        response = health_check()
+        self.assertEqual(response["status"], "healthy")
+        self.assertEqual(response["service"], "enterprise-multi-agent")
+
+    def test_sanitize_for_cache_strips_various_greetings(self):
+        """Verify conversational greetings are stripped so cached briefings are neutral."""
+        test_cases = [
+            ("Hello Yasir,\nHere is your flight policy.", "Here is your flight policy."),
+            ("Hi team,\nTokyo allowance is $100.", "Tokyo allowance is $100."),
+            ("Hey there,\nLodging is capped at $250.", "Lodging is capped at $250."),
+            ("Dear Finance Team,\nExpenditure approved.", "Expenditure approved."),
+        ]
+        for raw, expected in test_cases:
+            self.assertEqual(sanitize_for_cache(raw), expected)
+
+    def test_sanitize_for_cache_preserves_clean_text(self):
+        """Verify neutral briefing text without greetings remains completely intact."""
+        clean_text = "Executive Briefing:\n1. Flight: Economy Class\n2. Hotel: $250/night."
+        self.assertEqual(sanitize_for_cache(clean_text), clean_text)
+
+    def test_chat_request_valid_payload(self):
+        """Verify ChatRequest accepts valid query and defaults thread_id."""
+        req = ChatRequest(message="What is the travel policy for Tokyo?")
+        self.assertEqual(req.message, "What is the travel policy for Tokyo?")
+        self.assertEqual(req.thread_id, "default-thread")
+
+        req_custom = ChatRequest(message="Review budget", thread_id="session-42")
+        self.assertEqual(req_custom.thread_id, "session-42")
+
+    def test_chat_request_validation_error_on_missing_message(self):
+        """Verify ChatRequest raises validation error when message is omitted."""
+        with self.assertRaises(ValidationError):
+            ChatRequest()
+
+    def test_chat_response_schema(self):
+        """Verify ChatResponse model properly validates and serializes response data."""
+        resp = ChatResponse(
+            response="Executive Travel Plan approved.",
+            cached=False,
+            similarity=None,
+            matched_query=None,
+            latency_seconds=1.25,
+            thread_id="test-thread-101",
+        )
+        self.assertFalse(resp.cached)
+        self.assertEqual(resp.latency_seconds, 1.25)
+        self.assertEqual(resp.thread_id, "test-thread-101")
+
+
+class TestCorporatePolicyKnowledgeBase(unittest.TestCase):
+    """Unit tests for the enterprise policy catalog and retrieval formatter."""
+
+    def test_corporate_policy_document_schemas(self):
+        """Verify all policy documents follow strictly typed schema."""
+        self.assertGreater(len(pkb.CORPORATE_POLICY_DOCUMENTS), 0)
+        for doc in pkb.CORPORATE_POLICY_DOCUMENTS:
+            self.assertIn("id", doc)
+            self.assertIn("title", doc)
+            self.assertIn("content", doc)
+            self.assertIn("metadata", doc)
+            self.assertIn("department", doc["metadata"])
+            self.assertIn("policy_code", doc["metadata"])
+
+    def test_search_policy_knowledge_base_formatting(self):
+        """Verify search_policy_knowledge_base returns structured string when hits exist."""
+        mock_hits = [
+            {
+                "title": "Rule SEC-401: Meals",
+                "content": "Tokyo per-diem allowance is capped at $100.",
+            },
+            {
+                "title": "Rule SEC-402: Flights",
+                "content": "Flights under 6 hours must be Economy class.",
+            },
+        ]
+        mock_engine = MagicMock()
+        mock_engine.hybrid_search.return_value = mock_hits
+
+        with patch("policy_knowledge_base.get_policy_engine", return_value=mock_engine):
+            result = pkb.search_policy_knowledge_base("Tokyo travel meals")
+            self.assertIn("[Rule SEC-401: Meals]", result)
+            self.assertIn("Tokyo per-diem allowance is capped at $100.", result)
+            self.assertIn("[Rule SEC-402: Flights]", result)
+
+    def test_search_policy_knowledge_base_empty_results(self):
+        """Verify graceful fallback message when no policies match the query."""
+        mock_engine = MagicMock()
+        mock_engine.hybrid_search.return_value = []
+
+        with patch("policy_knowledge_base.get_policy_engine", return_value=mock_engine):
+            result = pkb.search_policy_knowledge_base("nonexistent policy query")
+            self.assertEqual(result, "No matching corporate policy found for this query.")
+
+
+if __name__ == "__main__":
+    unittest.main()

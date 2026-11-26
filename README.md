@@ -1,5 +1,7 @@
 # Enterprise Multi-Agent Collaboration Engine
 
+[![CI Pipeline](https://github.com/inoy-252/enterprise_multi_agent/actions/workflows/ci.yml/badge.svg)](https://github.com/inoy-252/enterprise_multi_agent/actions/workflows/ci.yml)
+
 A production-grade multi-agent orchestration architecture built with LangGraph, implementing the Supervisor-Worker design pattern, domain-isolated tool execution, inter-agent causal dependency routing, fan-in executive synthesis, and durable multi-turn state persistence with SQLite.
 
 ---
@@ -164,7 +166,13 @@ pip install -r requirements.txt
 python api.py
 ```
 
-4. Or launch the interactive Streamlit dashboard:
+4. Execute the automated test suite:
+```bash
+pytest -v
+```
+*(Runs 9 unit and integration tests verifying FastAPI schemas, sanitization, healthchecks, and knowledge base structures offline with zero external API calls).*
+
+5. Or launch the interactive Streamlit dashboard:
 ```bash
 streamlit run ui.py
 ```
