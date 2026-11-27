@@ -44,6 +44,11 @@ class TestAPISanitizationAndSchemas(unittest.TestCase):
         clean_text = "Executive Briefing:\n1. Flight: Economy Class\n2. Hotel: $250/night."
         self.assertEqual(sanitize_for_cache(clean_text), clean_text)
 
+    def test_sanitize_for_cache_empty_and_whitespace(self):
+        """Verify edge case where input text is empty or contains only whitespace."""
+        self.assertEqual(sanitize_for_cache(""), "")
+        self.assertEqual(sanitize_for_cache("   \n\n  "), "")
+
     def test_chat_request_valid_payload(self):
         """Verify ChatRequest accepts valid query and defaults thread_id."""
         req = ChatRequest(message="What is the travel policy for Tokyo?")
