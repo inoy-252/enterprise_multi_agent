@@ -8,6 +8,7 @@ Hermetic & Offline: Uses mocked dependencies so no live LLM or API keys are requ
 import os
 import unittest
 from unittest.mock import MagicMock, patch
+
 from pydantic import ValidationError
 
 # Set mock API key before loading application modules
@@ -15,8 +16,8 @@ os.environ["GEMINI_API_KEY"] = "mock-key-for-hermetic-testing"
 
 # Mock Google GenAI client during import time so QdrantSemanticCache doesn't make external network calls
 with patch("google.genai.Client"):
-    from api import sanitize_for_cache, health_check, ChatRequest, ChatResponse
     import policy_knowledge_base as pkb
+    from api import ChatRequest, ChatResponse, health_check, sanitize_for_cache
 
 
 class TestAPISanitizationAndSchemas(unittest.TestCase):
@@ -31,7 +32,10 @@ class TestAPISanitizationAndSchemas(unittest.TestCase):
     def test_sanitize_for_cache_strips_various_greetings(self):
         """Verify conversational greetings are stripped so cached briefings are neutral."""
         test_cases = [
-            ("Hello Yasir,\nHere is your flight policy.", "Here is your flight policy."),
+            (
+                "Hello Yasir,\nHere is your flight policy.",
+                "Here is your flight policy.",
+            ),
             ("Hi team,\nTokyo allowance is $100.", "Tokyo allowance is $100."),
             ("Hey there,\nLodging is capped at $250.", "Lodging is capped at $250."),
             ("Dear Finance Team,\nExpenditure approved.", "Expenditure approved."),
@@ -41,7 +45,9 @@ class TestAPISanitizationAndSchemas(unittest.TestCase):
 
     def test_sanitize_for_cache_preserves_clean_text(self):
         """Verify neutral briefing text without greetings remains completely intact."""
-        clean_text = "Executive Briefing:\n1. Flight: Economy Class\n2. Hotel: $250/night."
+        clean_text = (
+            "Executive Briefing:\n1. Flight: Economy Class\n2. Hotel: $250/night."
+        )
         self.assertEqual(sanitize_for_cache(clean_text), clean_text)
 
     def test_sanitize_for_cache_empty_and_whitespace(self):
@@ -61,7 +67,12 @@ class TestAPISanitizationAndSchemas(unittest.TestCase):
     def test_chat_request_validation_error_on_missing_message(self):
         """Verify ChatRequest raises validation error when message is omitted."""
         with self.assertRaises(ValidationError):
-            ChatRequest()
+            ChatRequest()  # type: ignore
+
+    def test_chat_request_validation_error_on_blank_whitespace(self):
+        """Verify ChatRequest rejects strings that contain only whitespace."""
+        with self.assertRaises(ValidationError):
+            ChatRequest(message="   \n\t   ")
 
     def test_chat_response_schema(self):
         """Verify ChatResponse model properly validates and serializes response data."""
@@ -120,7 +131,9 @@ class TestCorporatePolicyKnowledgeBase(unittest.TestCase):
 
         with patch("policy_knowledge_base.get_policy_engine", return_value=mock_engine):
             result = pkb.search_policy_knowledge_base("nonexistent policy query")
-            self.assertEqual(result, "No matching corporate policy found for this query.")
+            self.assertEqual(
+                result, "No matching corporate policy found for this query."
+            )
 
 
 if __name__ == "__main__":

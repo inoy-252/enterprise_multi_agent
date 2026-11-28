@@ -4,7 +4,7 @@ import time
 from fastapi import FastAPI, HTTPException
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableConfig
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from multi_agent_supervisor import (
     WORKERS,
@@ -42,6 +42,14 @@ class ChatRequest(BaseModel):
         default="default-thread",
         description="Unique session thread ID for conversation memory",
     )
+
+    @field_validator("message")
+    @classmethod
+    def message_must_not_be_blank(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Message cannot be empty or blank whitespace.")
+        return cleaned
 
 
 class ChatResponse(BaseModel):
