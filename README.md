@@ -101,6 +101,12 @@ The system exposes a production-ready asynchronous web service via FastAPI:
 - `GET /cache/stats`: Returns real-time cache analytics (total entries, hits, and similarity threshold).
 - `GET /health`: Healthcheck endpoint for container orchestrators and load balancers.
 
+### Distributed Observability & Tracing (`tracer.py`)
+Every multi-agent execution turn, supervisor routing decision, worker tool call, and token payload is recorded via Langfuse:
+- **Waterfall Execution Timeline:** Visual inspection of latency bottlenecks across supervisor, workers, and tool executions.
+- **Token & Cost Accounting:** Automatic per-turn cost calculations and prompt token usage.
+- **Hermetic Fallback:** Decoupled `tracer.py` module automatically degrades to a no-op when credentials are absent, ensuring offline tests and CI/CD pipelines never crash.
+
 ---
 
 ## 4. Repository Structure

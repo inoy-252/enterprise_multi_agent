@@ -15,6 +15,7 @@ from multi_agent_supervisor import (
 )
 from qdrant_manager import QdrantSemanticCache
 from policy_knowledge_base import get_policy_engine
+from tracer import get_langfuse_callback
 
 
 def sanitize_for_cache(text: str) -> str:
@@ -126,12 +127,13 @@ if prompt := st.chat_input(
     with st.chat_message("assistant"):
         start_time = time.time()
         session_config: RunnableConfig = {
-            "configurable": {"thread_id": st.session_state.thread_id}
+            "configurable": {"thread_id": st.session_state.thread_id},
+            "callbacks": get_langfuse_callback(),
         }
         first_turn = is_new_thread(session_config)
 
         hit = cache.lookup(prompt)
-        if hit:
+        if hit and first_turn:
             latency = round(time.time() - start_time, 4)
             score = hit.get("score", hit.get("similarity", 0))
 

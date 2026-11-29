@@ -15,6 +15,7 @@ from multi_agent_supervisor import (
     is_new_thread,
 )
 from qdrant_manager import QdrantSemanticCache
+from tracer import get_langfuse_callback
 
 
 def sanitize_for_cache(text: str) -> str:
@@ -84,11 +85,14 @@ def chat_endpoint(request: ChatRequest):
     """
 
     start_time = time.time()
-    session_config: RunnableConfig = {"configurable": {"thread_id": request.thread_id}}
+    session_config: RunnableConfig = {
+        "configurable": {"thread_id": request.thread_id},
+        "callbacks": get_langfuse_callback(),
+    }
     first_turn = is_new_thread(session_config)
 
     hit = cache.lookup(request.message)
-    if hit:
+    if hit and first_turn:
         latency = round(time.time() - start_time, 4)
         score = hit.get("score", hit.get("similarity", 0))
 

@@ -10,3 +10,4 @@ streamlit
 qdrant-client
 google-genai
 pytest>=8.0.0
+langfuse>=2.0.0

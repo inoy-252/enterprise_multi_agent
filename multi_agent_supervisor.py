@@ -23,6 +23,7 @@ from langgraph.prebuilt import create_react_agent
 from pydantic import BaseModel
 
 from policy_knowledge_base import search_policy_knowledge_base
+from tracer import get_langfuse_callback
 
 load_dotenv()
 
@@ -309,7 +310,8 @@ if __name__ == "__main__":
     print("=" * 70)
 
     session_config: RunnableConfig = {
-        "configurable": {"thread_id": "exec-trip-tokyo-101"}
+        "configurable": {"thread_id": "exec-trip-tokyo-101"},
+        "callbacks": get_langfuse_callback(),
     }
 
     def stream_turn(prompt: str):
