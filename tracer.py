@@ -18,7 +18,7 @@ def get_langfuse_callback() -> list:
     secret_key = os.getenv("LANGFUSE_SECRET_KEY")
 
     if not public_key or not secret_key:
-        logger.info("Langfuse credentials not detected. Distributed tracing enabled.")
+        logger.info("Langfuse credentials not detected. Distributed tracing disabled.")
         return []
 
     try:
