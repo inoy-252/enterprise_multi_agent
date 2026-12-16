@@ -2,8 +2,10 @@
 Enterprise Policy Knowledge Base
 Bridges QdrantHybridEngine into the Multi-Agent Swarm for Dual-Vector Policy Retrieval.
 """
+import os
 
 from hybrid_search_engine import QdrantHybridEngine
+from s3_storage import read_json_from_s3
 
 CORPORATE_POLICY_DOCUMENTS = [
     {
@@ -49,6 +51,16 @@ CORPORATE_POLICY_DOCUMENTS = [
 
 _policy_engine: QdrantHybridEngine | None = None
 
+def load_policy_documents() -> list[dict]:
+    """Loads policies from AWS S3 when configured, falling back to local defaults."""
+    bucket = os.getenv("S3_POLICY_BUCKET")
+    key = os.getenv("S3_POLICY_KEY", "policies/corporate_policies.json")
+    if bucket:
+        s3_docs = read_json_from_s3(bucket, key)
+        if isinstance(s3_docs, list) and s3_docs:
+            return s3_docs
+    return CORPORATE_POLICY_DOCUMENTS
+
 
 def get_policy_engine() -> QdrantHybridEngine:
     """Singleton getter that initializes and auto-populates the policy collection."""
@@ -61,7 +73,7 @@ def get_policy_engine() -> QdrantHybridEngine:
         )
         stats = _policy_engine.get_telemetry()
         if stats.get("total_points", 0) == 0:
-            _policy_engine.index_batch(CORPORATE_POLICY_DOCUMENTS)
+            _policy_engine.index_batch(load_policy_documents())
     return _policy_engine
 
 
