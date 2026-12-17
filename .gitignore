@@ -18,6 +18,7 @@ __pycache__/
 *.sqlite
 *.sqlite3
 qdrant_storage/
+qdrant_policy_storage/
 
 # OS / Editor junk
 .DS_Store

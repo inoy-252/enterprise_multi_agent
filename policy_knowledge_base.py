@@ -68,7 +68,7 @@ def get_policy_engine() -> QdrantHybridEngine:
     if _policy_engine is None:
         _policy_engine = QdrantHybridEngine(
             collection_name="enterprise_policy_kb",
-            db_path="./qdrant_storage",
+            db_path="./qdrant_policy_storage",
             vector_size=768,
         )
         stats = _policy_engine.get_telemetry()

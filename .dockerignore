@@ -6,3 +6,4 @@ __pycache__
 .env
 *.db
 qdrant_storage/
+qdrant_policy_storage/
