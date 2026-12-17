@@ -12,6 +12,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY multi_agent_supervisor.py .
 COPY semantic_cache.py .
 COPY qdrant_manager.py .
+COPY policy_knowledge_base.py .
+COPY hybrid_search_engine.py .
+COPY s3_storage.py .
+COPY tracer.py .
 COPY api.py .
 # Expose FastAPI default port
 EXPOSE 8000
