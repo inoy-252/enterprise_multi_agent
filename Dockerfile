@@ -17,6 +17,7 @@ COPY hybrid_search_engine.py .
 COPY s3_storage.py .
 COPY tracer.py .
 COPY api.py .
+COPY static ./static
 # Expose FastAPI default port
 EXPOSE 8000
 # Run Uvicorn production server

@@ -155,12 +155,13 @@ class EnterpriseState(MessagesState):
 
     next: str
     trip_profile: dict
+    pending_workers: list[str]
 
 
-class RouteResponse(BaseModel):
-    """Deterministic routing schema for worker handoff."""
+class RoutePlan(BaseModel):
+    """Single-shot routing plan listing required workers in execution order."""
 
-    next: Literal["travel_worker", "finance_worker", "policy_worker", "FINISH"]
+    steps: list[Literal["travel_worker", "policy_worker", "finance_worker"]]
 
 
 SUPERVISOR_PROMPT = (
@@ -168,16 +169,15 @@ SUPERVISOR_PROMPT = (
     "1. 'travel_worker': Researches destination weather forecasts and travel logistics.\n"
     "2. 'policy_worker': Checks company travel rules, per-diem limits, and approval policies.\n"
     "3. 'finance_worker': Calculates trip budgets, per-diem totals, and expense math.\n\n"
-    "Delegation Rules (Select a worker ONLY if the user's request explicitly requires it):\n"
-    "- If the user's message is purely a greeting or introduction, select 'FINISH'.\n"
-    "- If destination weather is explicitly asked for and has not been reported by 'travel_worker', select 'travel_worker'.\n"
-    "- If company policies, per-diem limits, or rules are asked for and have not been retrieved by 'policy_worker', select 'policy_worker'.\n"
-    "- If flight costs or budget math calculations are asked for and have not been calculated by 'finance_worker', ensure 'policy_worker' has run first, then select 'finance_worker'.\n"
-    "- A policy-only question requires ONLY 'policy_worker', then 'FINISH'.\n"
-    "- Once ALL explicitly requested specialist findings have been collected, select 'FINISH'."
+    "Planning Rules (Return an ordered list of ONLY the workers required; return [] if none are needed):\n"
+    "- If the user's message is purely a greeting, introduction, off-topic, or out-of-scope, return [].\n"
+    "- Include 'travel_worker' ONLY if destination weather or travel conditions are asked for.\n"
+    "- Include 'policy_worker' if company policies, per-diem limits, or rules are asked for.\n"
+    "- If flight costs or budget math calculations are asked for, include 'policy_worker' first, then 'finance_worker'.\n"
+    "- Never repeat a worker."
 )
 
-supervisor_chain = llm.with_structured_output(RouteResponse)
+supervisor_chain = llm.with_structured_output(RoutePlan)
 
 WORKERS = {"travel_worker", "policy_worker", "finance_worker"}
 
@@ -194,35 +194,41 @@ def workers_run_this_turn(messages: list) -> set:
 
 
 def supervisor_node(state: EnterpriseState) -> dict:
-    """Evaluates conversation state and chooses the next worker or FINISH."""
-
+    """Plans required workers once per turn and steps through them without extra LLM calls."""
     done = workers_run_this_turn(state["messages"])
+    pending = [w for w in state.get("pending_workers", []) if w in WORKERS and w not in done]
+
+    # Step through remaining planned workers in pure Python (0 LLM calls)
+    if pending:
+        return {"next": pending[0], "pending_workers": pending[1:]}
+
+    # All planned workers for this turn have already reported -> go straight to synthesizer
+    if done:
+        return {"next": "FINISH", "pending_workers": []}
 
     trimmed = get_trimmed_history(state["messages"])
-
     profile = state.get("trip_profile", {})
-
     profile_context = (
         f"\n\nCURRENT TRIP PROFILE (VERIFIED FACTS):\n{profile}" if profile else ""
     )
-    done_context = (
-        f"\n\nWorkers already run for this request: {sorted(done)}" if done else ""
+    system_instruction = SystemMessage(content=SUPERVISOR_PROMPT + profile_context)
+
+    decision = supervisor_chain.invoke([system_instruction] + trimmed)
+    raw_steps = (
+        decision.get("steps", [])
+        if isinstance(decision, dict)
+        else getattr(decision, "steps", [])
     )
-    system_instruction = SystemMessage(
-        content=SUPERVISOR_PROMPT + profile_context + done_context
-    )
 
-    messages = [system_instruction] + trimmed
-    decision = supervisor_chain.invoke(messages)
+    # Preserve order while deduplicating and filtering invalid/completed workers
+    planned: list[str] = []
+    for step in raw_steps or []:
+        if step in WORKERS and step not in done and step not in planned:
+            planned.append(step)
 
-    if isinstance(decision, dict):
-        next_step = decision.get("next", "FINISH")
-    else:
-        next_step = getattr(decision, "next", "FINISH")
-
-    if next_step in done:
-        next_step = "FINISH"
-    return {"next": next_step}
+    if not planned:
+        return {"next": "FINISH", "pending_workers": []}
+    return {"next": planned[0], "pending_workers": planned[1:]}
 
 
 SYNTHESIZER_PROMPT = (

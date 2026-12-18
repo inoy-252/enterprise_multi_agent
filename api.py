@@ -1,7 +1,9 @@
 import re
 import time
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field, field_validator
@@ -60,6 +62,15 @@ class ChatResponse(BaseModel):
     matched_query: str | None = None
     latency_seconds: float
     thread_id: str
+
+
+BASE_DIR = Path(__file__).resolve().parent
+
+
+@app.get("/", include_in_schema=False)
+def serve_frontend():
+    """Serves the single-file chat UI at the root URL."""
+    return FileResponse(BASE_DIR / "static" / "index.html")
 
 
 @app.get("/health")

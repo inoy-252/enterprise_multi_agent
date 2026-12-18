@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enterprise Multi-Agent Concierge</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-alt: #1a2333;
+      --border: #273246;
+      --text: #e6edf7;
+      --text-muted: #93a3bc;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --radius: 12px;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 16px 16px 0;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 12px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .header-title h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .header-title p {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .health-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+    }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.err { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+    .link-btn {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .link-btn:hover { color: var(--text); border-color: var(--accent); }
+
+    /* Telemetry Grid */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .session-bar {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    /* Controls & Chips */
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 0.82rem;
+    }
+
+    .thread-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-muted);
+    }
+
+    .thread-id {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text);
+      background: var(--surface-alt);
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .btn-row { display: flex; gap: 8px; }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 11px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: #222d42;
+    }
+
+    .chips-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .chips-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      transition: border-color 0.15s, background 0.15s;
+      text-align: left;
+    }
+    .chip:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: var(--surface-alt);
+    }
+    .chip.cache-chip {
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+    .chip:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Chat Area */
+    .chat-box {
+      flex: 1;
+      min-height: 280px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .msg-row {
+      display: flex;
+      animation: fadeIn 0.2s ease-out;
+    }
+    .msg-row.user { justify-content: flex-end; }
+    .msg-row.assistant { justify-content: flex-start; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .bubble {
+      border-radius: 12px;
+      padding: 12px 15px;
+      font-size: 0.92rem;
+      word-break: break-word;
+    }
+
+    .bubble.user {
+      max-width: 72%;
+      background: var(--accent);
+      color: #ffffff;
+      border-bottom-right-radius: 4px;
+      white-space: pre-wrap;
+    }
+
+    .bubble.assistant {
+      width: 100%;
+      max-width: 88%;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .bubble.assistant.hit { border-left-color: var(--green); }
+    .bubble.assistant.miss { border-left-color: var(--amber); }
+    .bubble.assistant.error {
+      border-left-color: var(--red);
+      background: var(--red-bg);
+    }
+
+    /* Markdown formatting inside assistant bubble */
+    .bubble.assistant h1,
+    .bubble.assistant h2,
+    .bubble.assistant h3 {
+      margin: 10px 0 6px;
+      line-height: 1.3;
+    }
+    .bubble.assistant h1 { font-size: 1.15rem; }
+    .bubble.assistant h2 { font-size: 1.05rem; }
+    .bubble.assistant h3 { font-size: 0.96rem; }
+    .bubble.assistant p { margin: 0 0 8px; }
+    .bubble.assistant p:last-child { margin-bottom: 0; }
+    .bubble.assistant ul, .bubble.assistant ol {
+      margin: 4px 0 8px;
+      padding-left: 20px;
+    }
+    .bubble.assistant li { margin-bottom: 4px; }
+    .bubble.assistant code {
+      font-family: var(--font-mono);
+      font-size: 0.84em;
+      background: #0d131d;
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+    .bubble.assistant pre {
+      background: #0d131d;
+      padding: 10px;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+    .bubble.assistant pre code { background: none; padding: 0; }
+    .bubble.assistant table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0;
+      font-size: 0.85rem;
+    }
+    .bubble.assistant th, .bubble.assistant td {
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: left;
+    }
+    .bubble.assistant tr:nth-child(even) {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    /* Telemetry Footer inside Assistant Bubble */
+    .telemetry-footer {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .telemetry-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.72rem;
+      letter-spacing: 0.03em;
+    }
+    .badge.hit { background: var(--green-bg); color: var(--green); }
+    .badge.miss { background: var(--amber-bg); color: var(--amber); }
+
+    .latency-strong {
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+
+    .speedup-tag {
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .matched-query {
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text-muted);
+    }
+
+    .latency-bar-track {
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .latency-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+    .latency-bar-fill.hit { background: var(--green); }
+    .latency-bar-fill.miss { background: var(--amber); }
+
+    /* Loading Dots */
+    .loading-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+    .dots {
+      display: inline-flex;
+      gap: 4px;
+    }
+    .dots span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: bounce 1.2s infinite ease-in-out;
+    }
+    .dots span:nth-child(2) { animation-delay: 0.15s; }
+    .dots span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Sticky Input Bar */
+    .input-dock {
+      position: sticky;
+      bottom: 0;
+      background: var(--bg);
+      padding: 10px 0 16px;
+    }
+
+    .input-box {
+      display: flex;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px;
+    }
+    .input-box:focus-within { border-color: var(--accent); }
+
+    textarea {
+      flex: 1;
+      resize: none;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.94rem;
+      line-height: 1.4;
+      min-height: 44px;
+      max-height: 140px;
+      outline: none;
+    }
+
+    .send-btn {
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 0 18px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      align-self: flex-end;
+      height: 40px;
+      transition: background 0.15s;
+    }
+    .send-btn:hover:not(:disabled) { background: var(--accent-hover); }
+    .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 600px) {
+      .header { flex-direction: column; align-items: flex-start; }
+      .telemetry-grid { grid-template-columns: 1fr; }
+      .session-bar { grid-template-columns: 1fr; }
+      .bubble.user { max-width: 90%; }
+      .bubble.assistant { max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="header">
+      <div class="header-title">
+        <h1>Enterprise Multi-Agent Concierge</h1>
+        <p>LangGraph Supervisor-Worker · Qdrant Semantic Cache · AWS S3 Policies</p>
+      </div>
+      <div class="header-actions">
+        <div class="health-pill" title="Backend API status">
+          <span id="health-dot" class="dot"></span>
+          <span id="health-text">Checking...</span>
+        </div>
+        <a class="link-btn" href="/docs" target="_blank" rel="noopener">API Docs</a>
+      </div>
+    </header>
+
+    <section class="telemetry-grid" aria-label="Qdrant Cache Telemetry">
+      <div class="stat-card">
+        <div class="stat-label">Cached Entries</div>
+        <div class="stat-value" id="stat-points">--</div>
+        <div class="stat-sub" id="stat-vectors">Vector size: -- dims</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Similarity Threshold</div>
+        <div class="stat-value" id="stat-threshold">--</div>
+        <div class="stat-sub">Cosine intent match cutoff</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Qdrant Status</div>
+        <div class="stat-value" id="stat-status">--</div>
+        <div class="stat-sub">Collection: enterprise_cache</div>
+      </div>
+    </section>
+
+    <section class="session-bar" aria-label="Session Cache Performance">
+      <div class="stat-card">
+        <div class="stat-label">Session Cache Hits</div>
+        <div class="stat-value" id="session-hits">0 / 0</div>
+        <div class="stat-sub" id="session-hit-rate">Hit rate: --</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg Latency (Hit vs Live Run)</div>
+        <div class="stat-value" id="session-latency">-- vs --</div>
+        <div class="stat-sub">Real-time client measurement</div>
+      </div>
+    </section>
+
+    <div class="controls-row">
+      <div class="thread-info">
+        <span>Thread ID:</span>
+        <span id="thread-display" class="thread-id">--</span>
+      </div>
+      <div class="btn-row">
+        <button id="new-session-btn" class="btn-secondary" type="button">New Session</button>
+        <button id="clear-chat-btn" class="btn-secondary" type="button">Clear Chat</button>
+      </div>
+    </div>
+
+    <section class="chips-section" aria-label="Sample Prompts">
+      <div class="chips-hint">
+        Demo tip: Click a policy prompt, click <strong>New Session</strong> (cache checks first turn), then click the green rephrased prompt to see an instant semantic cache hit.
+      </div>
+      <div class="chips-wrap" id="chips-wrap">
+        <button class="chip" type="button" data-prompt="What is our corporate policy SEC-401 for daily meal allowances?">
+          SEC-401 Meal Caps
+        </button>
+        <button class="chip cache-chip" type="button" data-prompt="What are the daily meal allowance limits under corporate policy SEC-401?">
+          Rephrased Meal Question (Cache Test)
+        </button>
+        <button class="chip" type="button" data-prompt="What are our corporate flight booking rules under SEC-402?">
+          SEC-402 Flight Rules
+        </button>
+        <button class="chip" type="button" data-prompt="What is our hotel cap (SEC-403) and when is Finance Lead approval required (FIN-501)?">
+          SEC-403 &amp; FIN-501 Caps
+        </button>
+        <button class="chip" type="button" data-prompt="Plan a 3-day business trip to Tokyo and verify compliance with our corporate travel policies.">
+          Multi-Agent Tokyo Trip Plan
+        </button>
+      </div>
+    </section>
+
+    <main id="chat-box" class="chat-box" aria-live="polite"></main>
+
+    <div class="input-dock">
+      <form id="chat-form" class="input-box">
+        <textarea
+          id="prompt-input"
+          placeholder="Ask about corporate travel policies, per-diem caps, or trip planning... (Enter to send, Shift+Enter for newline)"
+          rows="1"
+        ></textarea>
+        <button id="send-btn" class="send-btn" type="submit">Send</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      threadId: "",
+      inFlight: false,
+      hits: [],
+      misses: [],
+      maxMissLatency: 0,
+    };
+
+    const el = {
+      healthDot: document.getElementById("health-dot"),
+      healthText: document.getElementById("health-text"),
+      statPoints: document.getElementById("stat-points"),
+      statVectors: document.getElementById("stat-vectors"),
+      statThreshold: document.getElementById("stat-threshold"),
+      statStatus: document.getElementById("stat-status"),
+      sessionHits: document.getElementById("session-hits"),
+      sessionHitRate: document.getElementById("session-hit-rate"),
+      sessionLatency: document.getElementById("session-latency"),
+      threadDisplay: document.getElementById("thread-display"),
+      newSessionBtn: document.getElementById("new-session-btn"),
+      clearChatBtn: document.getElementById("clear-chat-btn"),
+      chipsWrap: document.getElementById("chips-wrap"),
+      chatBox: document.getElementById("chat-box"),
+      chatForm: document.getElementById("chat-form"),
+      promptInput: document.getElementById("prompt-input"),
+      sendBtn: document.getElementById("send-btn"),
+    };
+
+    function generateThreadId() {
+      if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        return "session-" + window.crypto.randomUUID().slice(0, 8);
+      }
+      return "session-" + Math.random().toString(16).slice(2, 10);
+    }
+
+    function initThread(forceNew = false) {
+      let tid = !forceNew ? sessionStorage.getItem("ema_thread_id") : null;
+      if (!tid) {
+        tid = generateThreadId();
+        sessionStorage.setItem("ema_thread_id", tid);
+      }
+      state.threadId = tid;
+      el.threadDisplay.textContent = tid;
+    }
+
+    function renderWelcome() {
+      el.chatBox.innerHTML = "";
+      appendAssistantBubble({
+        response:
+          "**Welcome to the Enterprise Multi-Agent Concierge.**\n\n" +
+          "Ask a question or click any prompt above. The LangGraph Supervisor routes policy queries through Qdrant hybrid retrieval backed by AWS S3, and caches factual responses in Qdrant.\n\n" +
+          "**How to see the semantic cache speedup:**\n" +
+          "1. Click **SEC-401 Meal Caps** (runs the full multi-agent pipeline).\n" +
+          "2. Click **New Session** to start a fresh thread.\n" +
+          "3. Click **Rephrased Meal Question (Cache Test)** to trigger a semantic cache hit.",
+        isWelcome: true,
+      });
+    }
+
+    function scrollToBottom() {
+      el.chatBox.scrollTop = el.chatBox.scrollHeight;
+    }
+
+    function renderSafeMarkdown(targetEl, text) {
+      if (typeof marked !== "undefined" && typeof DOMPurify !== "undefined") {
+        targetEl.innerHTML = DOMPurify.sanitize(marked.parse(text));
+      } else {
+        targetEl.textContent = text;
+        targetEl.style.whiteSpace = "pre-wrap";
+      }
+    }
+
+    function appendUserBubble(text) {
+      const row = document.createElement("div");
+      row.className = "msg-row user";
+      const bubble = document.createElement("div");
+      bubble.className = "bubble user";
+      bubble.textContent = text;
+      row.appendChild(bubble);
+      el.chatBox.appendChild(row);
+      scrollToBottom();
+    }
+
+    function createLoadingBubble() {
+      const row = document.createElement("div");
+      row.className = "msg-row assistant";
+      const bubble = document.createElement("div");
+      bubble.className = "bubble assistant";
+
+      const wrap = document.createElement("div");
+      wrap.className = "loading-wrap";
+
+      const dots = document.createElement("div");
+      dots.className = "dots";
+      dots.innerHTML = "<span></span><span></span><span></span>";
+
+      const label = document.createElement("span");
+      label.textContent = "Agents working... 0.0s";
+
+      wrap.appendChild(dots);
+      wrap.appendChild(label);
+      bubble.appendChild(wrap);
+      row.appendChild(bubble);
+      el.chatBox.appendChild(row);
+      scrollToBottom();
+
+      const start = performance.now();
+      const timerId = setInterval(() => {
+        const elapsed = ((performance.now() - start) / 1000).toFixed(1);
+        const prefix =
+          Number(elapsed) >= 3.0
+            ? "Supervisor routing to worker agents..."
+            : "Agents working...";
+        label.textContent = `${prefix} ${elapsed}s`;
+      }, 100);
+
+      return { row, bubble, timerId };
+    }
+
+    function avg(arr) {
+      if (!arr.length) return null;
+      return arr.reduce((a, b) => a + b, 0) / arr.length;
+    }
+
+    function updateSessionStats() {
+      const total = state.hits.length + state.misses.length;
+      el.sessionHits.textContent = `${state.hits.length} / ${total}`;
+      el.sessionHitRate.textContent = total
+        ? `Hit rate: ${((state.hits.length / total) * 100).toFixed(0)}%`
+        : "Hit rate: --";
+
+      const hitAvg = avg(state.hits);
+      const missAvg = avg(state.misses);
+      const hitStr = hitAvg !== null ? `${hitAvg.toFixed(2)}s` : "--";
+      const missStr = missAvg !== null ? `${missAvg.toFixed(2)}s` : "--";
+      el.sessionLatency.textContent = `${hitStr} vs ${missStr}`;
+    }
+
+    function appendAssistantBubble(data, targetRow = null) {
+      const row = targetRow || document.createElement("div");
+      row.className = "msg-row assistant";
+      row.innerHTML = "";
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble assistant";
+
+      const contentDiv = document.createElement("div");
+      renderSafeMarkdown(contentDiv, data.response || "");
+      bubble.appendChild(contentDiv);
+
+      if (!data.isWelcome) {
+        const isHit = Boolean(data.cached);
+        bubble.classList.add(isHit ? "hit" : "miss");
+
+        const footer = document.createElement("div");
+        footer.className = "telemetry-footer";
+
+        const topRow = document.createElement("div");
+        topRow.className = "telemetry-row";
+
+        const badge = document.createElement("span");
+        badge.className = `badge ${isHit ? "hit" : "miss"}`;
+        badge.textContent = isHit ? "CACHE HIT" : "LIVE AGENT RUN";
+        topRow.appendChild(badge);
+
+        const latSpan = document.createElement("span");
+        latSpan.className = "latency-strong";
+        const latVal = Number(data.latency_seconds ?? 0);
+        latSpan.textContent = `${latVal.toFixed(2)}s`;
+        topRow.appendChild(latSpan);
+
+        if (isHit && data.similarity !== null && data.similarity !== undefined) {
+          const simSpan = document.createElement("span");
+          simSpan.textContent = `· ${(Number(data.similarity) * 100).toFixed(1)}% match`;
+          topRow.appendChild(simSpan);
+        }
+
+        const missAvg = avg(state.misses);
+        if (isHit && missAvg && latVal > 0) {
+          const speedup = missAvg / latVal;
+          if (speedup >= 1.5) {
+            const sp = document.createElement("span");
+            sp.className = "speedup-tag";
+            sp.textContent = `· ~${speedup.toFixed(1)}x faster than avg live run`;
+            topRow.appendChild(sp);
+          }
+        }
+
+        footer.appendChild(topRow);
+
+        if (isHit && data.matched_query) {
+          const mq = document.createElement("div");
+          mq.className = "matched-query";
+          mq.title = data.matched_query;
+          mq.textContent = `Matched: "${data.matched_query}"`;
+          footer.appendChild(mq);
+        }
+
+        const scaleMax = Math.max(state.maxMissLatency, latVal, 1);
+        const pct = Math.min(100, Math.max(4, (latVal / scaleMax) * 100));
+        const track = document.createElement("div");
+        track.className = "latency-bar-track";
+        const fill = document.createElement("div");
+        fill.className = `latency-bar-fill ${isHit ? "hit" : "miss"}`;
+        fill.style.width = `${pct.toFixed(1)}%`;
+        track.appendChild(fill);
+        footer.appendChild(track);
+
+        bubble.appendChild(footer);
+      }
+
+      row.appendChild(bubble);
+      if (!targetRow) {
+        el.chatBox.appendChild(row);
+      }
+      scrollToBottom();
+    }
+
+    function appendErrorBubble(targetRow, errorMessage, retryPrompt) {
+      targetRow.innerHTML = "";
+      const bubble = document.createElement("div");
+      bubble.className = "bubble assistant error";
+
+      const msg = document.createElement("div");
+      msg.textContent = errorMessage;
+      bubble.appendChild(msg);
+
+      const retryBtn = document.createElement("button");
+      retryBtn.className = "btn-secondary";
+      retryBtn.style.marginTop = "8px";
+      retryBtn.type = "button";
+      retryBtn.textContent = "Retry";
+      retryBtn.addEventListener("click", () => sendMessage(retryPrompt));
+      bubble.appendChild(retryBtn);
+
+      targetRow.appendChild(bubble);
+      scrollToBottom();
+    }
+
+    function setBusy(busy) {
+      state.inFlight = busy;
+      el.promptInput.disabled = busy;
+      el.sendBtn.disabled = busy;
+      el.newSessionBtn.disabled = busy;
+      document.querySelectorAll(".chip").forEach((c) => (c.disabled = busy));
+    }
+
+    async function refreshHealth() {
+      try {
+        const res = await fetch("/health");
+        if (!res.ok) throw new Error("Unhealthy");
+        el.healthDot.className = "dot ok";
+        el.healthText.textContent = "Healthy";
+      } catch {
+        el.healthDot.className = "dot err";
+        el.healthText.textContent = "Offline";
+      }
+    }
+
+    async function refreshCacheStats() {
+      try {
+        const res = await fetch("/cache/stats");
+        if (!res.ok) throw new Error("Stats error");
+        const data = await res.json();
+        el.statPoints.textContent = data.total_points ?? 0;
+        el.statVectors.textContent = `Vector size: ${data.vector_size ?? "--"} dims`;
+        el.statThreshold.textContent =
+          data.similarity_threshold !== undefined
+            ? Number(data.similarity_threshold).toFixed(2)
+            : "--";
+        const rawStatus = String(data.status || "UNKNOWN");
+        el.statStatus.textContent = rawStatus.replace(/^CollectionStatus\./i, "").toUpperCase();
+      } catch {
+        el.statStatus.textContent = "UNAVAILABLE";
+      }
+    }
+
+    async function sendMessage(rawText) {
+      const message = rawText.trim();
+      if (!message || state.inFlight) return;
+
+      appendUserBubble(message);
+      el.promptInput.value = "";
+      el.promptInput.style.height = "auto";
+      setBusy(true);
+
+      const loader = createLoadingBubble();
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 60000);
+
+      try {
+        const res = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, thread_id: state.threadId }),
+          signal: controller.signal,
+        });
+
+        if (!res.ok) {
+          let detailText = `Request failed with status ${res.status}`;
+          try {
+            const errBody = await res.json();
+            if (errBody && errBody.detail !== undefined) {
+              detailText =
+                typeof errBody.detail === "string"
+                  ? errBody.detail
+                  : JSON.stringify(errBody.detail);
+            }
+          } catch {
+            // Keep HTTP status fallback
+          }
+          clearInterval(loader.timerId);
+          appendErrorBubble(loader.row, detailText, message);
+          return;
+        }
+
+        const data = await res.json();
+        clearInterval(loader.timerId);
+
+        const lat = Number(data.latency_seconds ?? 0);
+        if (data.cached) {
+          state.hits.push(lat);
+        } else {
+          state.misses.push(lat);
+          state.maxMissLatency = Math.max(state.maxMissLatency, lat);
+        }
+        updateSessionStats();
+        appendAssistantBubble(data, loader.row);
+        refreshCacheStats();
+      } catch (err) {
+        clearInterval(loader.timerId);
+        const msg =
+          err && err.name === "AbortError"
+            ? "Request timed out after 60s. Please retry."
+            : "Can't reach the server. It may be restarting.";
+        appendErrorBubble(loader.row, msg, message);
+      } finally {
+        clearTimeout(timeoutId);
+        setBusy(false);
+        el.promptInput.focus();
+      }
+    }
+
+    el.chatForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      sendMessage(el.promptInput.value);
+    });
+
+    el.promptInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage(el.promptInput.value);
+      }
+    });
+
+    el.promptInput.addEventListener("input", () => {
+      el.promptInput.style.height = "auto";
+      el.promptInput.style.height = Math.min(el.promptInput.scrollHeight, 140) + "px";
+    });
+
+    el.chipsWrap.addEventListener("click", (e) => {
+      const chip = e.target.closest(".chip");
+      if (!chip || state.inFlight) return;
+      const prompt = chip.getAttribute("data-prompt");
+      if (prompt) sendMessage(prompt);
+    });
+
+    el.newSessionBtn.addEventListener("click", () => {
+      if (state.inFlight) return;
+      initThread(true);
+      renderWelcome();
+    });
+
+    el.clearChatBtn.addEventListener("click", () => {
+      if (state.inFlight) return;
+      renderWelcome();
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initThread(false);
+      renderWelcome();
+      refreshHealth();
+      refreshCacheStats();
+      setInterval(refreshHealth, 30000);
+    });
+  </script>
+</body>
+</html>

@@ -7,8 +7,10 @@ Hermetic & Offline: Uses mocked dependencies so no live LLM or API keys are requ
 
 import os
 import unittest
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+from fastapi.responses import FileResponse
 from pydantic import ValidationError
 
 # Set mock API key before loading application modules
@@ -17,11 +19,25 @@ os.environ["GEMINI_API_KEY"] = "mock-key-for-hermetic-testing"
 # Mock Google GenAI client during import time so QdrantSemanticCache doesn't make external network calls
 with patch("google.genai.Client"):
     import policy_knowledge_base as pkb
-    from api import ChatRequest, ChatResponse, health_check, sanitize_for_cache
+    from api import (
+        ChatRequest,
+        ChatResponse,
+        health_check,
+        sanitize_for_cache,
+        serve_frontend,
+    )
 
 
 class TestAPISanitizationAndSchemas(unittest.TestCase):
     """Unit tests for FastAPI schemas, healthcheck, and semantic cache sanitization."""
+
+    def test_serve_frontend_returns_html_file(self):
+        """Verify root route returns a valid FileResponse pointing to static/index.html."""
+        response = serve_frontend()
+        self.assertIsInstance(response, FileResponse)
+        html_path = Path(response.path)
+        self.assertTrue(html_path.is_file())
+        self.assertIn("Enterprise Multi-Agent Concierge", html_path.read_text(encoding="utf-8"))
 
     def test_health_check_endpoint(self):
         """Verify health check returns 200-style healthy status and service name."""
