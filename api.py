@@ -28,13 +28,21 @@ def sanitize_for_cache(text: str) -> str:
     return cleaned.strip()
 
 
+def extract_policy_metadata(query: str) -> dict | None:
+    """Extracts normalized corporate policy codes (e.g. sec-401) for Qdrant metadata filtering."""
+    codes = re.findall(r"\b([a-z]{2,5}-\d{2,5})\b", query.lower())
+    if not codes:
+        return None
+    return {"policy_code": ",".join(sorted(set(codes)))}
+
+
 app = FastAPI(
     title="Enterprise Multi-Agent Collaboration API",
     description="Production-grade Supervisor-Worker orchestration with Semantic Caching and State Persistence",
     version="1.0.0",
 )
 
-cache = QdrantSemanticCache(collection_name="enterprise_cache", threshold=0.85)
+cache = QdrantSemanticCache(collection_name="enterprise_cache", threshold=0.90)
 
 
 class ChatRequest(BaseModel):
@@ -101,8 +109,14 @@ def chat_endpoint(request: ChatRequest):
         "callbacks": get_langfuse_callback(),
     }
     first_turn = is_new_thread(session_config)
+    policy_metadata = extract_policy_metadata(request.message)
 
-    hit = cache.lookup(request.message)
+    hit = (
+        cache.lookup(request.message, filter_metadata=policy_metadata)
+        if first_turn
+        else None
+    )
+
     if hit and first_turn:
         latency = round(time.time() - start_time, 4)
         score = hit.get("score", hit.get("similarity", 0))
@@ -155,7 +169,11 @@ def chat_endpoint(request: ChatRequest):
 
     # Only cache corporate policy lookups (universal facts); sanitize any personal greeting prefix
     if workers_ran == {"policy_worker"}:
-        cache.store(request.message, sanitize_for_cache(final_briefing))
+        cache.store(
+            request.message,
+            sanitize_for_cache(final_briefing),
+            metadata=policy_metadata,
+        )
     latency = round(time.time() - start_time, 4)
     return ChatResponse(
         response=final_briefing,

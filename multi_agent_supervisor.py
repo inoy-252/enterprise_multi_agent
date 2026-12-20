@@ -4,6 +4,7 @@ Architecture: The Supervisor-Worker Pattern
 Phase 1: Defining Specialist Workers and Domain-Isolated Tools
 """
 
+import re
 import sqlite3
 from typing import Literal
 
@@ -20,7 +21,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import create_react_agent
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from policy_knowledge_base import search_policy_knowledge_base
 from tracer import get_langfuse_callback
@@ -161,7 +162,10 @@ class EnterpriseState(MessagesState):
 class RoutePlan(BaseModel):
     """Single-shot routing plan listing required workers in execution order."""
 
-    steps: list[Literal["travel_worker", "policy_worker", "finance_worker"]]
+    steps: list[Literal["travel_worker", "policy_worker", "finance_worker"]] = Field(
+        default_factory=list,
+        description="Ordered worker names required to answer the user's request; empty list [] only for greetings or off-topic chat.",
+    )
 
 
 SUPERVISOR_PROMPT = (
@@ -225,6 +229,24 @@ def supervisor_node(state: EnterpriseState) -> dict:
     for step in raw_steps or []:
         if step in WORKERS and step not in done and step not in planned:
             planned.append(step)
+
+    # Deterministic Python safety net so policy/weather queries never skip required workers
+    latest_query = ""
+    for m in reversed(trimmed):
+        if isinstance(m, HumanMessage) and m.name is None:
+            latest_query = str(m.content).lower()
+            break
+
+    has_policy_code = bool(re.search(r"\b[a-z]{2,5}-\d{2,5}\b", latest_query))
+    has_policy_word = any(
+        k in latest_query
+        for k in ("policy", "policies", "allowance", "per-diem", "per diem", "lodging", "hotel cap")
+    )
+    if (has_policy_code or has_policy_word) and "policy_worker" not in done and "policy_worker" not in planned:
+        planned.insert(0, "policy_worker")
+
+    if any(k in latest_query for k in ("weather", "forecast", "temperature")) and "travel_worker" not in done and "travel_worker" not in planned:
+        planned.append("travel_worker")
 
     if not planned:
         return {"next": "FINISH", "pending_workers": []}

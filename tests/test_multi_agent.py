@@ -22,6 +22,7 @@ with patch("google.genai.Client"):
     from api import (
         ChatRequest,
         ChatResponse,
+        extract_policy_metadata,
         health_check,
         sanitize_for_cache,
         serve_frontend,
@@ -37,7 +38,23 @@ class TestAPISanitizationAndSchemas(unittest.TestCase):
         self.assertIsInstance(response, FileResponse)
         html_path = Path(response.path)
         self.assertTrue(html_path.is_file())
-        self.assertIn("Enterprise Multi-Agent Concierge", html_path.read_text(encoding="utf-8"))
+        self.assertIn(
+            "Enterprise Multi-Agent Concierge", html_path.read_text(encoding="utf-8")
+        )
+
+    def test_extract_policy_metadata(self):
+        """Verify corporate policy code extraction and normalization for cache filtering."""
+        self.assertEqual(
+            extract_policy_metadata("What is policy SEC-401?"),
+            {"policy_code": "sec-401"},
+        )
+        self.assertEqual(
+            extract_policy_metadata("Compare SEC-403 with FIN-501 and SEC-403"),
+            {"policy_code": "fin-501,sec-403"},
+        )
+        self.assertIsNone(
+            extract_policy_metadata("What is the 3-day per-diem meal cap?")
+        )
 
     def test_health_check_endpoint(self):
         """Verify health check returns 200-style healthy status and service name."""
