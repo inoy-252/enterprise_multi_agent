@@ -47,8 +47,31 @@ def get_current_weather(city: str) -> str:
 
 
 @tool
-def calculate_trip_budget(daily_allowance: float, days: int, flight_cost: float) -> str:
+def calculate_trip_budget(
+    daily_allowance: float | None = None,
+    days: int | None = None,
+    flight_cost: float | None = None,
+) -> str:
     """Calculate the exact total cost of a business trip based on per-diem and flights."""
+
+    missing = []
+
+    if daily_allowance is None or daily_allowance <= 0:
+        missing.append("daily_allowance")
+    if days is None or days <= 0:
+        missing.append("days")
+    if flight_cost is None or flight_cost <= 0:
+        missing.append("flight_cost")
+    if missing:
+        return (
+            "MISSING_INPUTS: Cannot calculate trip budget because the user did not specify: "
+            + ", ".join(missing)
+            + ". Ask the user for these exact values instead of guessing."
+        )
+
+    if daily_allowance is None or days is None or flight_cost is None:
+        return "MISSING_INPUTS: Required numeric parameters are missing."
+
     total_per_diem = daily_allowance * days
     grand_total = total_per_diem + flight_cost
     return (
@@ -113,6 +136,7 @@ finance_agent = create_react_agent(
         "- Carefully inspect the conversation history. If 'policy_worker' has retrieved a daily per-diem "
         "or meal allowance limit, extract that exact amount as your daily_allowance.\n"
         "- If flight costs are specified by the user, use them in flight_cost.\n"
+        "- NEVER invent or assume days or flight_cost; pass None for any missing value.\n"
         "CRITICAL RULE: Do NOT answer weather questions or search policies. "
         "Only calculate financial totals using your calculate_trip_budget tool."
     ),
@@ -200,7 +224,9 @@ def workers_run_this_turn(messages: list) -> set:
 def supervisor_node(state: EnterpriseState) -> dict:
     """Plans required workers once per turn and steps through them without extra LLM calls."""
     done = workers_run_this_turn(state["messages"])
-    pending = [w for w in state.get("pending_workers", []) if w in WORKERS and w not in done]
+    pending = [
+        w for w in state.get("pending_workers", []) if w in WORKERS and w not in done
+    ]
 
     # Step through remaining planned workers in pure Python (0 LLM calls)
     if pending:
@@ -240,13 +266,32 @@ def supervisor_node(state: EnterpriseState) -> dict:
     has_policy_code = bool(re.search(r"\b[a-z]{2,5}-\d{2,5}\b", latest_query))
     has_policy_word = any(
         k in latest_query
-        for k in ("policy", "policies", "allowance", "per-diem", "per diem", "lodging", "hotel cap")
+        for k in (
+            "policy",
+            "policies",
+            "allowance",
+            "per-diem",
+            "per diem",
+            "lodging",
+            "hotel cap",
+        )
     )
-    if (has_policy_code or has_policy_word) and "policy_worker" not in done and "policy_worker" not in planned:
+    if (
+        (has_policy_code or has_policy_word)
+        and "policy_worker" not in done
+        and "policy_worker" not in planned
+    ):
         planned.insert(0, "policy_worker")
 
-    if any(k in latest_query for k in ("weather", "forecast", "temperature")) and "travel_worker" not in done and "travel_worker" not in planned:
+    if (
+        any(k in latest_query for k in ("weather", "forecast", "temperature"))
+        and "travel_worker" not in done
+        and "travel_worker" not in planned
+    ):
         planned.append("travel_worker")
+
+    if not re.search(r"\d+", latest_query):
+        planned = [step for step in planned if step != "finance_worker"]
 
     if not planned:
         return {"next": "FINISH", "pending_workers": []}
@@ -268,7 +313,8 @@ SYNTHESIZER_PROMPT = (
     "  3. Policy & Compliance: Meal allowance / per-diem caps (from policy_worker).\n"
     "  4. Financial Audit: Itemized calculation of flights, per-diem total, and grand total (from finance_worker).\n"
     "  5. Actionable Next Steps: Clear corporate travel recommendations.\n"
-    "- STRICT ACCURACY: Ground every number, temperature, and policy strictly in the reports provided by the specialist workers. Do NOT invent new flights or figures."
+    "- STRICT ACCURACY: Ground every number, temperature, and policy strictly in the reports provided by the specialist workers. Do NOT invent new flights or figures.\n"
+    "- BOOKING BOUNDARY: You do NOT have a live flight-booking tool. If the user asks to book tickets, state clearly that you cannot book flights directly, share relevant travel policies, and ask for trip duration and flight cost if they want a budget audit."
 )
 
 
