@@ -8,591 +8,1023 @@
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js" defer></script>
   <style>
     :root {
-      --bg: #0b0f17;
-      --surface: #131a26;
-      --surface-alt: #1a2333;
-      --border: #273246;
-      --text: #e6edf7;
-      --text-muted: #93a3bc;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --green: #10b981;
-      --green-bg: rgba(16, 185, 129, 0.14);
-      --amber: #f59e0b;
-      --amber-bg: rgba(245, 158, 11, 0.14);
-      --red: #ef4444;
-      --red-bg: rgba(239, 68, 68, 0.14);
-      --radius: 12px;
-      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --bg-sidebar: #1b1a18;
+      --bg-canvas: #252422;
+      --bg-surface: #2f2e2b;
+      --bg-surface-hover: #383632;
+      --bg-user-bubble: #32312d;
+      --border: rgba(240, 238, 230, 0.09);
+      --border-strong: rgba(240, 238, 230, 0.16);
+      --text: #f0eee6;
+      --text-secondary: #c2beb3;
+      --text-muted: #989488;
+      --accent: #d97757;
+      --accent-hover: #c66748;
+      --accent-soft: rgba(217, 119, 87, 0.14);
+      --hit: #69b989;
+      --hit-soft: rgba(105, 185, 137, 0.14);
+      --miss: #d9a457;
+      --miss-soft: rgba(217, 164, 87, 0.14);
+      --danger: #e2726a;
+      --danger-soft: rgba(226, 114, 106, 0.12);
+      --sidebar-w: 276px;
+      --content-max: 780px;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --shadow-composer: 0 8px 28px rgba(0, 0, 0, 0.28);
     }
 
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
 
-    body {
+    html, body {
       margin: 0;
-      background: var(--bg);
+      padding: 0;
+      height: 100%;
+      background: var(--bg-canvas);
       color: var(--text);
       font-family: var(--font-sans);
-      line-height: 1.5;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
+      font-size: 15px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
     }
 
-    .app-shell {
+    ::selection {
+      background: rgba(217, 119, 87, 0.32);
+      color: var(--text);
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(240, 238, 230, 0.14);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(240, 238, 230, 0.24); background-clip: padding-box; border: 2px solid transparent; }
+
+    button, a, textarea { font-family: inherit; }
+
+    button:focus-visible,
+    a:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* App Layout */
+    .app {
+      display: flex;
       width: 100%;
-      max-width: 920px;
-      margin: 0 auto;
-      padding: 16px 16px 0;
+      height: 100dvh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: var(--sidebar-w);
+      min-width: var(--sidebar-w);
+      height: 100%;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      flex: 1;
-      gap: 12px;
+      transition: margin-left 220ms var(--ease), transform 220ms var(--ease);
+      z-index: 30;
     }
 
-    /* Header */
-    .header {
+    .app.sidebar-collapsed .sidebar {
+      margin-left: calc(var(--sidebar-w) * -1);
+    }
+
+    .sidebar-head {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      padding: 14px 18px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
+      justify-content: space-between;
+      padding: 14px 14px 10px;
+      gap: 8px;
     }
 
-    .header-title h1 {
-      margin: 0;
-      font-size: 1.15rem;
-      font-weight: 700;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       letter-spacing: -0.01em;
     }
 
-    .header-title p {
-      margin: 2px 0 0;
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 150ms var(--ease), color 150ms var(--ease);
+      flex-shrink: 0;
+    }
+    .icon-btn:hover:not(:disabled) {
+      background: rgba(240, 238, 230, 0.07);
+      color: var(--text);
+    }
+    .icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .sidebar-actions {
+      padding: 4px 12px 12px;
+      display: flex;
+      gap: 8px;
+    }
+
+    .new-chat-btn {
+      flex: 1;
+      height: 36px;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      background: var(--bg-surface);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      cursor: pointer;
+      transition: background 150ms var(--ease), border-color 150ms var(--ease);
+    }
+    .new-chat-btn:hover:not(:disabled) {
+      background: var(--bg-surface-hover);
+      border-color: rgba(240, 238, 230, 0.24);
+    }
+    .new-chat-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .sidebar-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .side-group-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 0 8px 6px;
+      letter-spacing: 0.02em;
+    }
+
+    .prompt-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .side-prompt {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
       font-size: 0.82rem;
+      text-align: left;
+      padding: 7px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      line-height: 1.3;
+      transition: background 150ms var(--ease), color 150ms var(--ease);
+    }
+    .side-prompt:hover:not(:disabled) {
+      background: rgba(240, 238, 230, 0.06);
+      color: var(--text);
+    }
+    .side-prompt:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .prompt-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+      opacity: 0.7;
+    }
+    .prompt-dot.cache {
+      background: var(--hit);
+      opacity: 1;
+    }
+
+    /* Compact Telemetry List inside Sidebar */
+    .telemetry-list {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      gap: 2px;
+    }
+
+    .tel-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 8px;
+      font-size: 0.8rem;
+    }
+
+    .tel-label { color: var(--text-muted); }
+
+    .tel-val {
+      color: var(--text);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-align: right;
+    }
+
+    .tel-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      padding: 0 8px 4px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--miss);
+      flex-shrink: 0;
+    }
+    .status-dot.ok { background: var(--hit); }
+    .status-dot.err { background: var(--danger); }
+
+    /* Sidebar Footer */
+    .sidebar-foot {
+      border-top: 1px solid var(--border);
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .thread-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 4px;
+      font-size: 0.78rem;
       color: var(--text-muted);
     }
 
-    .header-actions {
+    .thread-id {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .foot-links {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px 0;
+      font-size: 0.78rem;
+    }
+
+    .health-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-secondary);
+    }
+
+    .doc-link {
+      color: var(--text-muted);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: color 150ms var(--ease);
+    }
+    .doc-link:hover { color: var(--text); }
+
+    /* Backdrop for mobile sidebar */
+    .backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 25;
+    }
+    .backdrop.open { display: block; }
+
+    /* Main Workspace */
+    .main {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-canvas);
+      position: relative;
+    }
+
+    .topbar {
+      height: 52px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      border-bottom: 1px solid transparent;
+      transition: border-color 180ms var(--ease);
+    }
+    .topbar.scrolled { border-bottom-color: var(--border); }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .open-sidebar-btn { display: none; }
+    .app.sidebar-collapsed .open-sidebar-btn { display: inline-flex; }
+
+    .topbar-title {
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-right {
       display: flex;
       align-items: center;
       gap: 10px;
       flex-shrink: 0;
     }
 
-    .health-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-    }
-
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--amber);
-    }
-    .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
-    .dot.err { background: var(--red); box-shadow: 0 0 8px var(--red); }
-
-    .link-btn {
-      color: var(--text-muted);
-      text-decoration: none;
-      font-size: 0.78rem;
-      padding: 5px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface-alt);
-      transition: color 0.15s, border-color 0.15s;
-    }
-    .link-btn:hover { color: var(--text); border-color: var(--accent); }
-
-    /* Telemetry Grid */
-    .telemetry-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-    }
-
-    .stat-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 10px 14px;
-    }
-
-    .stat-label {
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-muted);
-    }
-
-    .stat-value {
-      font-size: 1.15rem;
-      font-weight: 700;
-      margin-top: 2px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .stat-sub {
-      font-size: 0.72rem;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    .session-bar {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
-
-    /* Controls & Chips */
-    .controls-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 12px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      font-size: 0.82rem;
-    }
-
-    .thread-info {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--text-muted);
-    }
-
-    .thread-id {
-      font-family: var(--font-mono);
-      font-size: 0.78rem;
-      color: var(--text);
-      background: var(--surface-alt);
-      padding: 3px 8px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-    }
-
-    .btn-row { display: flex; gap: 8px; }
-
-    button {
-      font-family: inherit;
-      cursor: pointer;
-    }
-
-    .btn-secondary {
-      background: var(--surface-alt);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 5px 11px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      transition: border-color 0.15s, background 0.15s;
-    }
-    .btn-secondary:hover:not(:disabled) {
-      border-color: var(--accent);
-      background: #222d42;
-    }
-
-    .chips-section {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .chips-hint {
+    .model-tag {
       font-size: 0.75rem;
       color: var(--text-muted);
-    }
-
-    .chips-wrap {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .chip {
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
+      padding: 4px 10px;
       border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 0.78rem;
-      transition: border-color 0.15s, background 0.15s;
-      text-align: left;
-    }
-    .chip:hover:not(:disabled) {
-      border-color: var(--accent);
-      background: var(--surface-alt);
-    }
-    .chip.cache-chip {
-      border-color: rgba(16, 185, 129, 0.45);
-    }
-    .chip:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    /* Chat Area */
-    .chat-box {
-      flex: 1;
-      min-height: 280px;
-      background: var(--surface);
+      background: rgba(240, 238, 230, 0.04);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
+      white-space: nowrap;
+    }
+
+    /* Transcript */
+    .transcript {
+      flex: 1;
       overflow-y: auto;
+      padding: 12px 24px 28px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
     }
 
+    .transcript-inner {
+      width: 100%;
+      max-width: var(--content-max);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      flex: 1;
+    }
+
+    /* Welcome / Empty State (Claude-like centered canvas) */
+    .welcome {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px 8px 40px;
+      gap: 20px;
+    }
+
+    .welcome-mark {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .welcome h1 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 2rem;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      color: var(--text);
+      max-width: 18ch;
+      text-wrap: balance;
+    }
+
+    .welcome-sub {
+      margin: -10px 0 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      max-width: 54ch;
+    }
+
+    .starter-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      max-width: 660px;
+      margin-top: 6px;
+    }
+
+    .starter-pill {
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 150ms var(--ease), color 150ms var(--ease), border-color 150ms var(--ease);
+    }
+    .starter-pill:hover:not(:disabled) {
+      background: var(--bg-surface-hover);
+      color: var(--text);
+      border-color: rgba(240, 238, 230, 0.28);
+    }
+    .starter-pill.cache-test {
+      border-color: rgba(105, 185, 137, 0.4);
+      color: #c8e6d4;
+    }
+    .starter-pill:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .demo-note {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      max-width: 56ch;
+    }
+
+    /* Message Rows */
     .msg-row {
       display: flex;
-      animation: fadeIn 0.2s ease-out;
+      width: 100%;
+      animation: msgIn 180ms var(--ease);
     }
     .msg-row.user { justify-content: flex-end; }
     .msg-row.assistant { justify-content: flex-start; }
 
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
+    @keyframes msgIn {
+      from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
-    .bubble {
-      border-radius: 12px;
-      padding: 12px 15px;
-      font-size: 0.92rem;
+    .user-bubble {
+      max-width: min(76%, 560px);
+      background: var(--bg-user-bubble);
+      color: var(--text);
+      padding: 11px 16px;
+      border-radius: 18px;
+      font-size: 0.94rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border: 1px solid var(--border);
+    }
+
+    .assistant-turn {
+      width: 100%;
+      max-width: 72ch;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    .assistant-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .assistant-body {
+      flex: 1;
+      min-width: 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: var(--text);
       word-break: break-word;
     }
 
-    .bubble.user {
-      max-width: 72%;
-      background: var(--accent);
-      color: #ffffff;
-      border-bottom-right-radius: 4px;
-      white-space: pre-wrap;
-    }
-
-    .bubble.assistant {
-      width: 100%;
-      max-width: 88%;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--border);
-      border-bottom-left-radius: 4px;
-    }
-    .bubble.assistant.hit { border-left-color: var(--green); }
-    .bubble.assistant.miss { border-left-color: var(--amber); }
-    .bubble.assistant.error {
-      border-left-color: var(--red);
-      background: var(--red-bg);
-    }
-
-    /* Markdown formatting inside assistant bubble */
-    .bubble.assistant h1,
-    .bubble.assistant h2,
-    .bubble.assistant h3 {
-      margin: 10px 0 6px;
+    /* Markdown Prose */
+    .assistant-content h1,
+    .assistant-content h2,
+    .assistant-content h3,
+    .assistant-content h4 {
+      color: var(--text);
+      font-weight: 600;
       line-height: 1.3;
+      margin: 18px 0 8px;
+      letter-spacing: -0.01em;
     }
-    .bubble.assistant h1 { font-size: 1.15rem; }
-    .bubble.assistant h2 { font-size: 1.05rem; }
-    .bubble.assistant h3 { font-size: 0.96rem; }
-    .bubble.assistant p { margin: 0 0 8px; }
-    .bubble.assistant p:last-child { margin-bottom: 0; }
-    .bubble.assistant ul, .bubble.assistant ol {
-      margin: 4px 0 8px;
-      padding-left: 20px;
+    .assistant-content > :first-child { margin-top: 0; }
+    .assistant-content h1 { font-size: 1.2rem; }
+    .assistant-content h2 { font-size: 1.08rem; }
+    .assistant-content h3 { font-size: 0.98rem; }
+    .assistant-content p { margin: 0 0 10px; }
+    .assistant-content p:last-child { margin-bottom: 0; }
+    .assistant-content ul, .assistant-content ol {
+      margin: 6px 0 12px;
+      padding-left: 22px;
     }
-    .bubble.assistant li { margin-bottom: 4px; }
-    .bubble.assistant code {
+    .assistant-content li { margin-bottom: 5px; }
+    .assistant-content hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 14px 0;
+    }
+    .assistant-content code {
       font-family: var(--font-mono);
-      font-size: 0.84em;
-      background: #0d131d;
-      padding: 2px 5px;
-      border-radius: 4px;
+      font-size: 0.85em;
+      background: var(--bg-sidebar);
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
     }
-    .bubble.assistant pre {
-      background: #0d131d;
-      padding: 10px;
-      border-radius: 8px;
+    .assistant-content pre {
+      background: var(--bg-sidebar);
+      padding: 12px 14px;
+      border-radius: 10px;
       overflow-x: auto;
+      border: 1px solid var(--border);
+      margin: 10px 0;
     }
-    .bubble.assistant pre code { background: none; padding: 0; }
-    .bubble.assistant table {
+    .assistant-content pre code {
+      background: none;
+      border: none;
+      padding: 0;
+    }
+    .assistant-content table {
       width: 100%;
       border-collapse: collapse;
-      margin: 8px 0;
-      font-size: 0.85rem;
+      margin: 12px 0;
+      font-size: 0.87rem;
     }
-    .bubble.assistant th, .bubble.assistant td {
-      border: 1px solid var(--border);
-      padding: 6px 8px;
+    .assistant-content th, .assistant-content td {
+      border: 1px solid var(--border-strong);
+      padding: 7px 10px;
       text-align: left;
     }
-    .bubble.assistant tr:nth-child(even) {
-      background: rgba(255, 255, 255, 0.03);
+    .assistant-content th {
+      background: var(--bg-surface);
+      font-weight: 600;
+    }
+    .assistant-content tr:nth-child(even) td {
+      background: rgba(240, 238, 230, 0.025);
     }
 
-    /* Telemetry Footer inside Assistant Bubble */
-    .telemetry-footer {
+    /* Telemetry Strip (quiet, editorial — no heavy border boxes) */
+    .telemetry-strip {
       margin-top: 12px;
-      padding-top: 10px;
+      padding-top: 9px;
       border-top: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       gap: 6px;
       font-size: 0.78rem;
       color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
     }
 
-    .telemetry-row {
+    .tel-line {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 8px 10px;
     }
 
-    .badge {
+    .run-badge {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 3px 8px;
+      gap: 5px;
+      padding: 2px 8px;
       border-radius: 999px;
-      font-weight: 700;
-      font-size: 0.72rem;
-      letter-spacing: 0.03em;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
     }
-    .badge.hit { background: var(--green-bg); color: var(--green); }
-    .badge.miss { background: var(--amber-bg); color: var(--amber); }
-
-    .latency-strong {
-      color: var(--text);
-      font-weight: 700;
-      font-size: 0.88rem;
+    .run-badge.hit {
+      background: var(--hit-soft);
+      color: var(--hit);
+    }
+    .run-badge.miss {
+      background: var(--miss-soft);
+      color: var(--miss);
     }
 
-    .speedup-tag {
-      color: var(--green);
+    .lat-num {
+      color: var(--text-secondary);
       font-weight: 600;
     }
 
-    .matched-query {
-      max-width: 100%;
+    .speedup { color: var(--hit); font-weight: 500; }
+
+    .matched-line {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
       color: var(--text-muted);
+      max-width: 100%;
     }
 
-    .latency-bar-track {
+    .lat-bar-track {
       width: 100%;
-      height: 4px;
-      background: rgba(255, 255, 255, 0.07);
+      max-width: 240px;
+      height: 3px;
       border-radius: 999px;
+      background: rgba(240, 238, 230, 0.08);
       overflow: hidden;
     }
 
-    .latency-bar-fill {
+    .lat-bar-fill {
       height: 100%;
       border-radius: 999px;
-      transition: width 0.3s ease;
+      transition: width 260ms var(--ease);
     }
-    .latency-bar-fill.hit { background: var(--green); }
-    .latency-bar-fill.miss { background: var(--amber); }
+    .lat-bar-fill.hit { background: var(--hit); }
+    .lat-bar-fill.miss { background: var(--miss); }
 
-    /* Loading Dots */
-    .loading-wrap {
-      display: flex;
+    /* Loading */
+    .loading-row {
+      display: inline-flex;
       align-items: center;
       gap: 10px;
       color: var(--text-muted);
       font-size: 0.88rem;
+      padding: 3px 0;
+      font-variant-numeric: tabular-nums;
     }
-    .dots {
+
+    .pulse-dots {
       display: inline-flex;
       gap: 4px;
     }
-    .dots span {
+    .pulse-dots span {
       width: 6px;
       height: 6px;
       border-radius: 50%;
       background: var(--accent);
-      animation: bounce 1.2s infinite ease-in-out;
+      animation: pulseDot 1.2s infinite ease-in-out;
     }
-    .dots span:nth-child(2) { animation-delay: 0.15s; }
-    .dots span:nth-child(3) { animation-delay: 0.3s; }
-    @keyframes bounce {
-      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+    .pulse-dots span:nth-child(2) { animation-delay: 0.16s; }
+    .pulse-dots span:nth-child(3) { animation-delay: 0.32s; }
+    @keyframes pulseDot {
+      0%, 80%, 100% { transform: scale(0.65); opacity: 0.35; }
       40% { transform: scale(1); opacity: 1; }
     }
 
-    /* Sticky Input Bar */
-    .input-dock {
-      position: sticky;
-      bottom: 0;
-      background: var(--bg);
-      padding: 10px 0 16px;
-    }
-
-    .input-box {
+    /* Error Callout (full subtle border — no one-sided bar) */
+    .error-box {
+      background: var(--danger-soft);
+      border: 1px solid rgba(226, 114, 106, 0.38);
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: #f3c4c0;
+      font-size: 0.88rem;
       display: flex;
+      flex-direction: column;
+      align-items: flex-start;
       gap: 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 10px;
     }
-    .input-box:focus-within { border-color: var(--accent); }
 
-    textarea {
-      flex: 1;
+    .retry-btn {
+      background: var(--bg-surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 150ms var(--ease);
+    }
+    .retry-btn:hover { background: var(--bg-surface-hover); }
+
+    /* Composer */
+    .composer-dock {
+      padding: 8px 24px 18px;
+      flex-shrink: 0;
+      background: var(--bg-canvas);
+    }
+
+    .composer-wrap {
+      max-width: var(--content-max);
+      margin: 0 auto;
+    }
+
+    .composer {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 12px 12px 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: var(--shadow-composer);
+      transition: border-color 160ms var(--ease);
+    }
+    .composer:focus-within {
+      border-color: rgba(217, 119, 87, 0.55);
+    }
+
+    .composer textarea {
+      width: 100%;
       resize: none;
       background: transparent;
       border: none;
       color: var(--text);
-      font-family: inherit;
-      font-size: 0.94rem;
-      line-height: 1.4;
-      min-height: 44px;
-      max-height: 140px;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      min-height: 28px;
+      max-height: 180px;
+      padding: 2px 4px 2px 0;
       outline: none;
+      caret-color: var(--accent);
+    }
+    .composer textarea::placeholder { color: var(--text-muted); }
+
+    .composer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .composer-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
     }
 
     .send-btn {
+      width: 34px;
+      height: 34px;
+      border: none;
+      border-radius: 10px;
       background: var(--accent);
       color: #ffffff;
-      border: none;
-      border-radius: 8px;
-      padding: 0 18px;
-      font-size: 0.88rem;
-      font-weight: 600;
-      align-self: flex-end;
-      height: 40px;
-      transition: background 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 150ms var(--ease), opacity 150ms var(--ease);
+      flex-shrink: 0;
     }
     .send-btn:hover:not(:disabled) { background: var(--accent-hover); }
-    .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-    button:focus-visible, a:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-
-    @media (max-width: 600px) {
-      .header { flex-direction: column; align-items: flex-start; }
-      .telemetry-grid { grid-template-columns: 1fr; }
-      .session-bar { grid-template-columns: 1fr; }
-      .bubble.user { max-width: 90%; }
-      .bubble.assistant { max-width: 100%; }
+    /* Responsive Mobile Drawer */
+    @media (max-width: 820px) {
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        margin-left: 0 !important;
+        transform: translateX(-100%);
+        box-shadow: 12px 0 36px rgba(0, 0, 0, 0.45);
+      }
+      .app.mobile-nav-open .sidebar { transform: translateX(0); }
+      .open-sidebar-btn { display: inline-flex; }
+      .model-tag { display: none; }
+      .transcript { padding: 10px 14px 24px; }
+      .composer-dock { padding: 8px 12px 14px; }
+      .welcome h1 { font-size: 1.55rem; }
+      .user-bubble { max-width: 88%; }
+      .composer-hint { font-size: 0.75rem; }
     }
   </style>
 </head>
 <body>
-  <div class="app-shell">
-    <header class="header">
-      <div class="header-title">
-        <h1>Enterprise Multi-Agent Concierge</h1>
-        <p>LangGraph Supervisor-Worker · Qdrant Semantic Cache · AWS S3 Policies</p>
-      </div>
-      <div class="header-actions">
-        <div class="health-pill" title="Backend API status">
-          <span id="health-dot" class="dot"></span>
-          <span id="health-text">Checking...</span>
+  <div class="app" id="app">
+    <div class="backdrop" id="backdrop" aria-hidden="true"></div>
+
+    <!-- Left Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Workspace navigation and cache telemetry">
+      <div class="sidebar-head">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/>
+            </svg>
+          </span>
+          <span class="brand-name">Enterprise Concierge</span>
         </div>
-        <a class="link-btn" href="/docs" target="_blank" rel="noopener">API Docs</a>
-      </div>
-    </header>
-
-    <section class="telemetry-grid" aria-label="Qdrant Cache Telemetry">
-      <div class="stat-card">
-        <div class="stat-label">Cached Entries</div>
-        <div class="stat-value" id="stat-points">--</div>
-        <div class="stat-sub" id="stat-vectors">Vector size: -- dims</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Similarity Threshold</div>
-        <div class="stat-value" id="stat-threshold">--</div>
-        <div class="stat-sub">Cosine intent match cutoff</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Qdrant Status</div>
-        <div class="stat-value" id="stat-status">--</div>
-        <div class="stat-sub">Collection: enterprise_cache</div>
-      </div>
-    </section>
-
-    <section class="session-bar" aria-label="Session Cache Performance">
-      <div class="stat-card">
-        <div class="stat-label">Session Cache Hits</div>
-        <div class="stat-value" id="session-hits">0 / 0</div>
-        <div class="stat-sub" id="session-hit-rate">Hit rate: --</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Avg Latency (Hit vs Live Run)</div>
-        <div class="stat-value" id="session-latency">-- vs --</div>
-        <div class="stat-sub">Real-time client measurement</div>
-      </div>
-    </section>
-
-    <div class="controls-row">
-      <div class="thread-info">
-        <span>Thread ID:</span>
-        <span id="thread-display" class="thread-id">--</span>
-      </div>
-      <div class="btn-row">
-        <button id="new-session-btn" class="btn-secondary" type="button">New Session</button>
-        <button id="clear-chat-btn" class="btn-secondary" type="button">Clear Chat</button>
-      </div>
-    </div>
-
-    <section class="chips-section" aria-label="Sample Prompts">
-      <div class="chips-hint">
-        Demo tip: Click a policy prompt, click <strong>New Session</strong> (cache checks first turn), then click the green rephrased prompt to see an instant semantic cache hit.
-      </div>
-      <div class="chips-wrap" id="chips-wrap">
-        <button class="chip" type="button" data-prompt="What is our corporate policy SEC-401 for daily meal allowances?">
-          SEC-401 Meal Caps
-        </button>
-        <button class="chip cache-chip" type="button" data-prompt="What are the daily meal allowance limits under corporate policy SEC-401?">
-          Rephrased Meal Question (Cache Test)
-        </button>
-        <button class="chip" type="button" data-prompt="What are our corporate flight booking rules under SEC-402?">
-          SEC-402 Flight Rules
-        </button>
-        <button class="chip" type="button" data-prompt="What is our hotel cap (SEC-403) and when is Finance Lead approval required (FIN-501)?">
-          SEC-403 &amp; FIN-501 Caps
-        </button>
-        <button class="chip" type="button" data-prompt="Plan a 3-day business trip to Tokyo and verify compliance with our corporate travel policies.">
-          Multi-Agent Tokyo Trip Plan
+        <button class="icon-btn" id="collapse-sidebar-btn" type="button" title="Close sidebar" aria-label="Close sidebar">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"/>
+            <line x1="9" y1="3" x2="9" y2="21"/>
+          </svg>
         </button>
       </div>
-    </section>
 
-    <main id="chat-box" class="chat-box" aria-live="polite"></main>
+      <div class="sidebar-actions">
+        <button id="new-session-btn" class="new-chat-btn" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span>New session</span>
+        </button>
+        <button id="clear-chat-btn" class="icon-btn" type="button" title="Clear messages" aria-label="Clear messages">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            <path d="M10 11v6"/>
+            <path d="M14 11v6"/>
+          </svg>
+        </button>
+      </div>
 
-    <div class="input-dock">
-      <form id="chat-form" class="input-box">
-        <textarea
-          id="prompt-input"
-          placeholder="Ask about corporate travel policies, per-diem caps, or trip planning... (Enter to send, Shift+Enter for newline)"
-          rows="1"
-        ></textarea>
-        <button id="send-btn" class="send-btn" type="submit">Send</button>
-      </form>
+      <div class="sidebar-scroll">
+        <nav aria-label="Quick prompts">
+          <div class="side-group-title">Quick prompts</div>
+          <div class="prompt-list" id="side-prompts">
+            <button class="side-prompt" type="button" data-prompt="What is our corporate policy SEC-401 for daily meal allowances?">
+              <span class="prompt-dot"></span>
+              <span>SEC-401 Meal caps</span>
+            </button>
+            <button class="side-prompt" type="button" data-prompt="What are the daily meal allowance limits under corporate policy SEC-401?">
+              <span class="prompt-dot cache" title="Semantic cache hit demo"></span>
+              <span>Rephrased SEC-401 (cache test)</span>
+            </button>
+            <button class="side-prompt" type="button" data-prompt="What are our corporate flight booking rules under SEC-402?">
+              <span class="prompt-dot"></span>
+              <span>SEC-402 Flight rules</span>
+            </button>
+            <button class="side-prompt" type="button" data-prompt="What is our corporate policy SEC-403 for hotel lodging caps?">
+              <span class="prompt-dot"></span>
+              <span>SEC-403 Hotel cap</span>
+            </button>
+            <button class="side-prompt" type="button" data-prompt="Plan a 3-day business trip to Tokyo and verify compliance with our corporate travel policies.">
+              <span class="prompt-dot"></span>
+              <span>Tokyo 3-day trip plan</span>
+            </button>
+          </div>
+        </nav>
+
+        <section class="telemetry-list" aria-label="Cache and session telemetry">
+          <div class="side-group-title">Semantic cache</div>
+          <div class="tel-row">
+            <span class="tel-label">Cached entries</span>
+            <span class="tel-val" id="stat-points">--</span>
+          </div>
+          <div class="tel-row">
+            <span class="tel-label">Threshold</span>
+            <span class="tel-val" id="stat-threshold">--</span>
+          </div>
+          <div class="tel-row">
+            <span class="tel-label">Qdrant status</span>
+            <span class="tel-val">
+              <span class="status-dot" id="qdrant-dot"></span>
+              <span id="stat-status">--</span>
+            </span>
+          </div>
+          <div class="tel-sub" id="stat-vectors">Collection: enterprise_cache</div>
+
+          <div class="side-group-title" style="padding-top: 12px;">This session</div>
+          <div class="tel-row">
+            <span class="tel-label">Cache hits</span>
+            <span class="tel-val" id="session-hits">0 / 0</span>
+          </div>
+          <div class="tel-row">
+            <span class="tel-label">Hit rate</span>
+            <span class="tel-val" id="session-hit-rate">--</span>
+          </div>
+          <div class="tel-row">
+            <span class="tel-label">Avg hit / live</span>
+            <span class="tel-val" id="session-latency">-- / --</span>
+          </div>
+        </section>
+      </div>
+
+      <div class="sidebar-foot">
+        <div class="thread-row">
+          <span>Thread</span>
+          <span class="thread-id" id="thread-display">--</span>
+        </div>
+        <div class="foot-links">
+          <span class="health-inline" title="Backend API status">
+            <span id="health-dot" class="status-dot"></span>
+            <span id="health-text">Checking...</span>
+          </span>
+          <a class="doc-link" href="/docs" target="_blank" rel="noopener">
+            <span>API Docs</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+              <polyline points="15 3 21 3 21 9"/>
+              <line x1="10" y1="14" x2="21" y2="3"/>
+            </svg>
+          </a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <div class="main">
+      <header class="topbar" id="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn open-sidebar-btn" id="open-sidebar-btn" type="button" title="Open sidebar" aria-label="Open sidebar">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3"/>
+              <line x1="9" y1="3" x2="9" y2="21"/>
+            </svg>
+          </button>
+          <span class="topbar-title" id="topbar-title">Enterprise Concierge</span>
+        </div>
+        <div class="topbar-right">
+          <span class="model-tag">LangGraph · Qdrant · S3</span>
+        </div>
+      </header>
+
+      <main class="transcript" id="transcript" aria-live="polite">
+        <div class="transcript-inner" id="chat-box"></div>
+      </main>
+
+      <div class="composer-dock">
+        <div class="composer-wrap">
+          <form class="composer" id="chat-form">
+            <textarea
+              id="prompt-input"
+              placeholder="Ask about corporate travel policies, allowances, or trip budgets..."
+              rows="1"
+              aria-label="Message input"
+            ></textarea>
+            <div class="composer-bar">
+              <span class="composer-hint">Enter to send · Shift+Enter for newline · Cache checks Turn 1</span>
+              <button id="send-btn" class="send-btn" type="submit" title="Send message" aria-label="Send message">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="19" x2="12" y2="5"/>
+                  <polyline points="5 12 12 5 19 12"/>
+                </svg>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -603,27 +1035,49 @@
       hits: [],
       misses: [],
       maxMissLatency: 0,
+      hasMessages: false,
     };
 
     const el = {
-      healthDot: document.getElementById("health-dot"),
-      healthText: document.getElementById("health-text"),
-      statPoints: document.getElementById("stat-points"),
-      statVectors: document.getElementById("stat-vectors"),
-      statThreshold: document.getElementById("stat-threshold"),
-      statStatus: document.getElementById("stat-status"),
-      sessionHits: document.getElementById("session-hits"),
-      sessionHitRate: document.getElementById("session-hit-rate"),
-      sessionLatency: document.getElementById("session-latency"),
-      threadDisplay: document.getElementById("thread-display"),
-      newSessionBtn: document.getElementById("new-session-btn"),
-      clearChatBtn: document.getElementById("clear-chat-btn"),
-      chipsWrap: document.getElementById("chips-wrap"),
+      app: document.getElementById("app"),
+      backdrop: document.getElementById("backdrop"),
+      openSidebarBtn: document.getElementById("open-sidebar-btn"),
+      collapseSidebarBtn: document.getElementById("collapse-sidebar-btn"),
+      topbar: document.getElementById("topbar"),
+      topbarTitle: document.getElementById("topbar-title"),
+      transcript: document.getElementById("transcript"),
       chatBox: document.getElementById("chat-box"),
       chatForm: document.getElementById("chat-form"),
       promptInput: document.getElementById("prompt-input"),
       sendBtn: document.getElementById("send-btn"),
+      newSessionBtn: document.getElementById("new-session-btn"),
+      clearChatBtn: document.getElementById("clear-chat-btn"),
+      sidePrompts: document.getElementById("side-prompts"),
+      threadDisplay: document.getElementById("thread-display"),
+      healthDot: document.getElementById("health-dot"),
+      healthText: document.getElementById("health-text"),
+      qdrantDot: document.getElementById("qdrant-dot"),
+      statPoints: document.getElementById("stat-points"),
+      statThreshold: document.getElementById("stat-threshold"),
+      statStatus: document.getElementById("stat-status"),
+      statVectors: document.getElementById("stat-vectors"),
+      sessionHits: document.getElementById("session-hits"),
+      sessionHitRate: document.getElementById("session-hit-rate"),
+      sessionLatency: document.getElementById("session-latency"),
     };
+
+    const SPARK_SVG =
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>';
+
+    const BOLT_SVG =
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+
+    const NODES_SVG =
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+      '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/>' +
+      '<line x1="10.8" y1="7.2" x2="6.2" y2="16.8"/><line x1="13.2" y1="7.2" x2="17.8" y2="16.8"/></svg>';
 
     function generateThreadId() {
       if (window.crypto && typeof window.crypto.randomUUID === "function") {
@@ -642,22 +1096,65 @@
       el.threadDisplay.textContent = tid;
     }
 
+    function isMobile() {
+      return window.matchMedia("(max-width: 820px)").matches;
+    }
+
+    function closeMobileNav() {
+      el.app.classList.remove("mobile-nav-open");
+      el.backdrop.classList.remove("open");
+    }
+
+    function toggleSidebar() {
+      if (isMobile()) {
+        const opening = !el.app.classList.contains("mobile-nav-open");
+        el.app.classList.toggle("mobile-nav-open", opening);
+        el.backdrop.classList.toggle("open", opening);
+      } else {
+        el.app.classList.toggle("sidebar-collapsed");
+      }
+    }
+
     function renderWelcome() {
+      state.hasMessages = false;
+      el.topbarTitle.textContent = "Enterprise Concierge";
       el.chatBox.innerHTML = "";
-      appendAssistantBubble({
-        response:
-          "**Welcome to the Enterprise Multi-Agent Concierge.**\n\n" +
-          "Ask a question or click any prompt above. The LangGraph Supervisor routes policy queries through Qdrant hybrid retrieval backed by AWS S3, and caches factual responses in Qdrant.\n\n" +
-          "**How to see the semantic cache speedup:**\n" +
-          "1. Click **SEC-401 Meal Caps** (runs the full multi-agent pipeline).\n" +
-          "2. Click **New Session** to start a fresh thread.\n" +
-          "3. Click **Rephrased Meal Question (Cache Test)** to trigger a semantic cache hit.",
-        isWelcome: true,
-      });
+
+      const wrap = document.createElement("div");
+      wrap.className = "welcome";
+      wrap.id = "welcome-view";
+
+      wrap.innerHTML =
+        '<div class="welcome-mark" aria-hidden="true">' +
+        SPARK_SVG.replace('width="16" height="16"', 'width="24" height="24"') +
+        "</div>" +
+        "<h1>How can I help with corporate travel today?</h1>" +
+        '<p class="welcome-sub">Supervisor-Worker agents backed by Qdrant hybrid retrieval, semantic caching, and AWS S3 policy storage.</p>' +
+        '<div class="starter-grid">' +
+        '  <button class="starter-pill" type="button" data-prompt="What is our corporate policy SEC-401 for daily meal allowances?">SEC-401 Meal caps</button>' +
+        '  <button class="starter-pill cache-test" type="button" data-prompt="What are the daily meal allowance limits under corporate policy SEC-401?">' +
+        '    <span class="prompt-dot cache" aria-hidden="true"></span>Rephrased SEC-401 (cache test)</button>' +
+        '  <button class="starter-pill" type="button" data-prompt="What is our corporate policy SEC-403 for hotel lodging caps?">SEC-403 Hotel cap</button>' +
+        '  <button class="starter-pill" type="button" data-prompt="What are our corporate flight booking rules under SEC-402?">SEC-402 Flight rules</button>' +
+        '  <button class="starter-pill" type="button" data-prompt="Plan a 3-day business trip to Tokyo and verify compliance with our corporate travel policies.">Tokyo 3-day trip plan</button>' +
+        "</div>" +
+        '<p class="demo-note">Tip: run SEC-401, click New session, then try the rephrased SEC-401 prompt to see a semantic cache hit.</p>';
+
+      el.chatBox.appendChild(wrap);
+    }
+
+    function ensureChatStarted(firstPrompt) {
+      if (!state.hasMessages) {
+        const w = document.getElementById("welcome-view");
+        if (w) w.remove();
+        state.hasMessages = true;
+        const short = firstPrompt.length > 42 ? firstPrompt.slice(0, 42) + "..." : firstPrompt;
+        el.topbarTitle.textContent = short;
+      }
     }
 
     function scrollToBottom() {
-      el.chatBox.scrollTop = el.chatBox.scrollHeight;
+      el.transcript.scrollTop = el.transcript.scrollHeight;
     }
 
     function renderSafeMarkdown(targetEl, text) {
@@ -673,34 +1170,54 @@
       const row = document.createElement("div");
       row.className = "msg-row user";
       const bubble = document.createElement("div");
-      bubble.className = "bubble user";
+      bubble.className = "user-bubble";
       bubble.textContent = text;
       row.appendChild(bubble);
       el.chatBox.appendChild(row);
       scrollToBottom();
     }
 
-    function createLoadingBubble() {
-      const row = document.createElement("div");
+    function createAssistantShell(targetRow = null) {
+      const row = targetRow || document.createElement("div");
       row.className = "msg-row assistant";
-      const bubble = document.createElement("div");
-      bubble.className = "bubble assistant";
+      row.innerHTML = "";
 
+      const turn = document.createElement("div");
+      turn.className = "assistant-turn";
+
+      const avatar = document.createElement("div");
+      avatar.className = "assistant-avatar";
+      avatar.setAttribute("aria-hidden", "true");
+      avatar.innerHTML = SPARK_SVG;
+
+      const body = document.createElement("div");
+      body.className = "assistant-body";
+
+      turn.appendChild(avatar);
+      turn.appendChild(body);
+      row.appendChild(turn);
+
+      if (!targetRow) {
+        el.chatBox.appendChild(row);
+      }
+      return { row, body };
+    }
+
+    function createLoadingRow() {
+      const { row, body } = createAssistantShell();
       const wrap = document.createElement("div");
-      wrap.className = "loading-wrap";
+      wrap.className = "loading-row";
 
       const dots = document.createElement("div");
-      dots.className = "dots";
+      dots.className = "pulse-dots";
       dots.innerHTML = "<span></span><span></span><span></span>";
 
       const label = document.createElement("span");
-      label.textContent = "Agents working... 0.0s";
+      label.textContent = "Agents working · 0.0s";
 
       wrap.appendChild(dots);
       wrap.appendChild(label);
-      bubble.appendChild(wrap);
-      row.appendChild(bubble);
-      el.chatBox.appendChild(row);
+      body.appendChild(wrap);
       scrollToBottom();
 
       const start = performance.now();
@@ -708,12 +1225,12 @@
         const elapsed = ((performance.now() - start) / 1000).toFixed(1);
         const prefix =
           Number(elapsed) >= 3.0
-            ? "Supervisor routing to worker agents..."
-            : "Agents working...";
-        label.textContent = `${prefix} ${elapsed}s`;
+            ? "Supervisor routing to workers"
+            : "Agents working";
+        label.textContent = `${prefix} · ${elapsed}s`;
       }, 100);
 
-      return { row, bubble, timerId };
+      return { row, timerId };
     }
 
     function avg(arr) {
@@ -725,133 +1242,122 @@
       const total = state.hits.length + state.misses.length;
       el.sessionHits.textContent = `${state.hits.length} / ${total}`;
       el.sessionHitRate.textContent = total
-        ? `Hit rate: ${((state.hits.length / total) * 100).toFixed(0)}%`
-        : "Hit rate: --";
+        ? `${((state.hits.length / total) * 100).toFixed(0)}%`
+        : "--";
 
       const hitAvg = avg(state.hits);
       const missAvg = avg(state.misses);
       const hitStr = hitAvg !== null ? `${hitAvg.toFixed(2)}s` : "--";
       const missStr = missAvg !== null ? `${missAvg.toFixed(2)}s` : "--";
-      el.sessionLatency.textContent = `${hitStr} vs ${missStr}`;
+      el.sessionLatency.textContent = `${hitStr} / ${missStr}`;
     }
 
-    function appendAssistantBubble(data, targetRow = null) {
-      const row = targetRow || document.createElement("div");
-      row.className = "msg-row assistant";
-      row.innerHTML = "";
-
-      const bubble = document.createElement("div");
-      bubble.className = "bubble assistant";
+    function renderAssistantResponse(targetRow, data) {
+      const { body } = createAssistantShell(targetRow);
 
       const contentDiv = document.createElement("div");
+      contentDiv.className = "assistant-content";
       renderSafeMarkdown(contentDiv, data.response || "");
-      bubble.appendChild(contentDiv);
+      body.appendChild(contentDiv);
 
-      if (!data.isWelcome) {
-        const isHit = Boolean(data.cached);
-        bubble.classList.add(isHit ? "hit" : "miss");
+      const isHit = Boolean(data.cached);
+      const footer = document.createElement("div");
+      footer.className = "telemetry-strip";
 
-        const footer = document.createElement("div");
-        footer.className = "telemetry-footer";
+      const line = document.createElement("div");
+      line.className = "tel-line";
 
-        const topRow = document.createElement("div");
-        topRow.className = "telemetry-row";
+      const badge = document.createElement("span");
+      badge.className = `run-badge ${isHit ? "hit" : "miss"}`;
+      badge.innerHTML = (isHit ? BOLT_SVG : NODES_SVG) + `<span>${isHit ? "Cache hit" : "Live agent run"}</span>`;
+      line.appendChild(badge);
 
-        const badge = document.createElement("span");
-        badge.className = `badge ${isHit ? "hit" : "miss"}`;
-        badge.textContent = isHit ? "CACHE HIT" : "LIVE AGENT RUN";
-        topRow.appendChild(badge);
+      const latVal = Number(data.latency_seconds ?? 0);
+      const latSpan = document.createElement("span");
+      latSpan.className = "lat-num";
+      latSpan.textContent = `${latVal.toFixed(2)}s`;
+      line.appendChild(latSpan);
 
-        const latSpan = document.createElement("span");
-        latSpan.className = "latency-strong";
-        const latVal = Number(data.latency_seconds ?? 0);
-        latSpan.textContent = `${latVal.toFixed(2)}s`;
-        topRow.appendChild(latSpan);
-
-        if (isHit && data.similarity !== null && data.similarity !== undefined) {
-          const simSpan = document.createElement("span");
-          simSpan.textContent = `· ${(Number(data.similarity) * 100).toFixed(1)}% match`;
-          topRow.appendChild(simSpan);
-        }
-
-        const missAvg = avg(state.misses);
-        if (isHit && missAvg && latVal > 0) {
-          const speedup = missAvg / latVal;
-          if (speedup >= 1.5) {
-            const sp = document.createElement("span");
-            sp.className = "speedup-tag";
-            sp.textContent = `· ~${speedup.toFixed(1)}x faster than avg live run`;
-            topRow.appendChild(sp);
-          }
-        }
-
-        footer.appendChild(topRow);
-
-        if (isHit && data.matched_query) {
-          const mq = document.createElement("div");
-          mq.className = "matched-query";
-          mq.title = data.matched_query;
-          mq.textContent = `Matched: "${data.matched_query}"`;
-          footer.appendChild(mq);
-        }
-
-        const scaleMax = Math.max(state.maxMissLatency, latVal, 1);
-        const pct = Math.min(100, Math.max(4, (latVal / scaleMax) * 100));
-        const track = document.createElement("div");
-        track.className = "latency-bar-track";
-        const fill = document.createElement("div");
-        fill.className = `latency-bar-fill ${isHit ? "hit" : "miss"}`;
-        fill.style.width = `${pct.toFixed(1)}%`;
-        track.appendChild(fill);
-        footer.appendChild(track);
-
-        bubble.appendChild(footer);
+      if (isHit && data.similarity !== null && data.similarity !== undefined) {
+        const simSpan = document.createElement("span");
+        simSpan.textContent = `${(Number(data.similarity) * 100).toFixed(1)}% match`;
+        line.appendChild(simSpan);
       }
 
-      row.appendChild(bubble);
-      if (!targetRow) {
-        el.chatBox.appendChild(row);
+      const missAvg = avg(state.misses);
+      if (isHit && missAvg && latVal > 0) {
+        const speedup = missAvg / latVal;
+        if (speedup >= 1.5) {
+          const sp = document.createElement("span");
+          sp.className = "speedup";
+          sp.textContent = `~${speedup.toFixed(1)}x faster`;
+          line.appendChild(sp);
+        }
       }
+
+      footer.appendChild(line);
+
+      if (isHit && data.matched_query) {
+        const mq = document.createElement("div");
+        mq.className = "matched-line";
+        mq.title = data.matched_query;
+        mq.textContent = `Matched: "${data.matched_query}"`;
+        footer.appendChild(mq);
+      }
+
+      const scaleMax = Math.max(state.maxMissLatency, latVal, 1);
+      const pct = Math.min(100, Math.max(4, (latVal / scaleMax) * 100));
+      const track = document.createElement("div");
+      track.className = "lat-bar-track";
+      const fill = document.createElement("div");
+      fill.className = `lat-bar-fill ${isHit ? "hit" : "miss"}`;
+      fill.style.width = `${pct.toFixed(1)}%`;
+      track.appendChild(fill);
+      footer.appendChild(track);
+
+      body.appendChild(footer);
       scrollToBottom();
     }
 
-    function appendErrorBubble(targetRow, errorMessage, retryPrompt) {
-      targetRow.innerHTML = "";
-      const bubble = document.createElement("div");
-      bubble.className = "bubble assistant error";
+    function renderErrorRow(targetRow, errorMessage, retryPrompt) {
+      const { body } = createAssistantShell(targetRow);
+      const box = document.createElement("div");
+      box.className = "error-box";
 
       const msg = document.createElement("div");
       msg.textContent = errorMessage;
-      bubble.appendChild(msg);
+      box.appendChild(msg);
 
       const retryBtn = document.createElement("button");
-      retryBtn.className = "btn-secondary";
-      retryBtn.style.marginTop = "8px";
+      retryBtn.className = "retry-btn";
       retryBtn.type = "button";
-      retryBtn.textContent = "Retry";
+      retryBtn.textContent = "Retry message";
       retryBtn.addEventListener("click", () => sendMessage(retryPrompt));
-      bubble.appendChild(retryBtn);
+      box.appendChild(retryBtn);
 
-      targetRow.appendChild(bubble);
+      body.appendChild(box);
       scrollToBottom();
     }
 
     function setBusy(busy) {
       state.inFlight = busy;
       el.promptInput.disabled = busy;
-      el.sendBtn.disabled = busy;
+      el.sendBtn.disabled = busy || !el.promptInput.value.trim();
       el.newSessionBtn.disabled = busy;
-      document.querySelectorAll(".chip").forEach((c) => (c.disabled = busy));
+      el.clearChatBtn.disabled = busy;
+      document.querySelectorAll("[data-prompt]").forEach((btn) => {
+        btn.disabled = busy;
+      });
     }
 
     async function refreshHealth() {
       try {
         const res = await fetch("/health");
         if (!res.ok) throw new Error("Unhealthy");
-        el.healthDot.className = "dot ok";
-        el.healthText.textContent = "Healthy";
+        el.healthDot.className = "status-dot ok";
+        el.healthText.textContent = "Online";
       } catch {
-        el.healthDot.className = "dot err";
+        el.healthDot.className = "status-dot err";
         el.healthText.textContent = "Offline";
       }
     }
@@ -859,18 +1365,23 @@
     async function refreshCacheStats() {
       try {
         const res = await fetch("/cache/stats");
-        if (!res.ok) throw new Error("Stats error");
+        if (!res.ok) throw new Error("Stats unavailable");
         const data = await res.json();
         el.statPoints.textContent = data.total_points ?? 0;
-        el.statVectors.textContent = `Vector size: ${data.vector_size ?? "--"} dims`;
         el.statThreshold.textContent =
           data.similarity_threshold !== undefined
             ? Number(data.similarity_threshold).toFixed(2)
             : "--";
-        const rawStatus = String(data.status || "UNKNOWN");
-        el.statStatus.textContent = rawStatus.replace(/^CollectionStatus\./i, "").toUpperCase();
+        const statusText = String(data.status || "UNKNOWN")
+          .replace(/^CollectionStatus\./i, "")
+          .toUpperCase();
+        el.statStatus.textContent = statusText;
+        el.qdrantDot.className =
+          statusText === "GREEN" ? "status-dot ok" : "status-dot err";
+        el.statVectors.textContent = `enterprise_cache · ${data.vector_size ?? "--"} dims`;
       } catch {
         el.statStatus.textContent = "UNAVAILABLE";
+        el.qdrantDot.className = "status-dot err";
       }
     }
 
@@ -878,12 +1389,14 @@
       const message = rawText.trim();
       if (!message || state.inFlight) return;
 
+      closeMobileNav();
+      ensureChatStarted(message);
       appendUserBubble(message);
       el.promptInput.value = "";
       el.promptInput.style.height = "auto";
       setBusy(true);
 
-      const loader = createLoadingBubble();
+      const loader = createLoadingRow();
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 60000);
 
@@ -896,7 +1409,7 @@
         });
 
         if (!res.ok) {
-          let detailText = `Request failed with status ${res.status}`;
+          let detailText = `Server returned status ${res.status}. Please retry.`;
           try {
             const errBody = await res.json();
             if (errBody && errBody.detail !== undefined) {
@@ -909,7 +1422,7 @@
             // Keep HTTP status fallback
           }
           clearInterval(loader.timerId);
-          appendErrorBubble(loader.row, detailText, message);
+          renderErrorRow(loader.row, detailText, message);
           return;
         }
 
@@ -924,15 +1437,15 @@
           state.maxMissLatency = Math.max(state.maxMissLatency, lat);
         }
         updateSessionStats();
-        appendAssistantBubble(data, loader.row);
+        renderAssistantResponse(loader.row, data);
         refreshCacheStats();
       } catch (err) {
         clearInterval(loader.timerId);
         const msg =
           err && err.name === "AbortError"
-            ? "Request timed out after 60s. Please retry."
-            : "Can't reach the server. It may be restarting.";
-        appendErrorBubble(loader.row, msg, message);
+            ? "Request timed out after 60s. Check the server and retry."
+            : "Cannot reach the server. Verify uvicorn is running and retry.";
+        renderErrorRow(loader.row, msg, message);
       } finally {
         clearTimeout(timeoutId);
         setBusy(false);
@@ -940,44 +1453,66 @@
       }
     }
 
-    el.chatForm.addEventListener("submit", (e) => {
-      e.preventDefault();
-      sendMessage(el.promptInput.value);
-    });
-
-    el.promptInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
+    function bindEvents() {
+      el.chatForm.addEventListener("submit", (e) => {
         e.preventDefault();
         sendMessage(el.promptInput.value);
-      }
-    });
+      });
 
-    el.promptInput.addEventListener("input", () => {
-      el.promptInput.style.height = "auto";
-      el.promptInput.style.height = Math.min(el.promptInput.scrollHeight, 140) + "px";
-    });
+      el.promptInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendMessage(el.promptInput.value);
+        }
+      });
 
-    el.chipsWrap.addEventListener("click", (e) => {
-      const chip = e.target.closest(".chip");
-      if (!chip || state.inFlight) return;
-      const prompt = chip.getAttribute("data-prompt");
-      if (prompt) sendMessage(prompt);
-    });
+      el.promptInput.addEventListener("input", () => {
+        el.promptInput.style.height = "auto";
+        el.promptInput.style.height = Math.min(el.promptInput.scrollHeight, 180) + "px";
+        el.sendBtn.disabled = state.inFlight || !el.promptInput.value.trim();
+      });
 
-    el.newSessionBtn.addEventListener("click", () => {
-      if (state.inFlight) return;
-      initThread(true);
-      renderWelcome();
-    });
+      el.sidePrompts.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-prompt]");
+        if (!btn || state.inFlight) return;
+        sendMessage(btn.getAttribute("data-prompt"));
+      });
 
-    el.clearChatBtn.addEventListener("click", () => {
-      if (state.inFlight) return;
-      renderWelcome();
-    });
+      el.chatBox.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-prompt]");
+        if (!btn || state.inFlight) return;
+        sendMessage(btn.getAttribute("data-prompt"));
+      });
+
+      el.newSessionBtn.addEventListener("click", () => {
+        if (state.inFlight) return;
+        closeMobileNav();
+        initThread(true);
+        renderWelcome();
+        el.promptInput.focus();
+      });
+
+      el.clearChatBtn.addEventListener("click", () => {
+        if (state.inFlight) return;
+        closeMobileNav();
+        renderWelcome();
+        el.promptInput.focus();
+      });
+
+      el.collapseSidebarBtn.addEventListener("click", toggleSidebar);
+      el.openSidebarBtn.addEventListener("click", toggleSidebar);
+      el.backdrop.addEventListener("click", closeMobileNav);
+
+      el.transcript.addEventListener("scroll", () => {
+        el.topbar.classList.toggle("scrolled", el.transcript.scrollTop > 8);
+      });
+    }
 
     window.addEventListener("DOMContentLoaded", () => {
+      bindEvents();
       initThread(false);
       renderWelcome();
+      el.sendBtn.disabled = true;
       refreshHealth();
       refreshCacheStats();
       setInterval(refreshHealth, 30000);
