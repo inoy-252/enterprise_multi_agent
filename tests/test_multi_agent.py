@@ -27,6 +27,7 @@ with patch("google.genai.Client"):
         sanitize_for_cache,
         serve_frontend,
     )
+    from multi_agent_supervisor import calculate_trip_budget
 
 
 class TestAPISanitizationAndSchemas(unittest.TestCase):
@@ -87,6 +88,12 @@ class TestAPISanitizationAndSchemas(unittest.TestCase):
         """Verify edge case where input text is empty or contains only whitespace."""
         self.assertEqual(sanitize_for_cache(""), "")
         self.assertEqual(sanitize_for_cache("   \n\n  "), "")
+
+    def test_sanitize_for_cache_strips_to_header_line(self):
+        """Verify 'To:' header lines (plain or bold) are stripped from cached briefings."""
+        raw = "EXECUTIVE BRIEFING\nTo: Yasir\n**To:** Team\nTokyo meal cap is $100/day."
+        expected = "EXECUTIVE BRIEFING\nTokyo meal cap is $100/day."
+        self.assertEqual(sanitize_for_cache(raw), expected)
 
     def test_chat_request_valid_payload(self):
         """Verify ChatRequest accepts valid query and defaults thread_id."""
@@ -167,6 +174,33 @@ class TestCorporatePolicyKnowledgeBase(unittest.TestCase):
             self.assertEqual(
                 result, "No matching corporate policy found for this query."
             )
+
+
+class TestBudgetCalculationGuard(unittest.TestCase):
+    """Unit tests verifying calculate_trip_budget refuses missing or dummy inputs."""
+
+    def test_missing_or_non_positive_inputs_return_missing_inputs(self):
+        """Verify None or zero/negative values return MISSING_INPUTS instead of math."""
+        result_none = calculate_trip_budget.invoke({"daily_allowance": 100.0})
+        self.assertIn("MISSING_INPUTS", result_none)
+        self.assertIn("days", result_none)
+        self.assertIn("flight_cost", result_none)
+
+        result_zero = calculate_trip_budget.invoke(
+            {"daily_allowance": 100.0, "days": 0, "flight_cost": -50.0}
+        )
+        self.assertIn("MISSING_INPUTS", result_zero)
+        self.assertIn("days", result_zero)
+        self.assertIn("flight_cost", result_zero)
+
+    def test_valid_inputs_calculate_exact_total(self):
+        """Verify valid positive numbers compute exact per-diem and grand total."""
+        result = calculate_trip_budget.invoke(
+            {"daily_allowance": 100.0, "days": 4, "flight_cost": 1200.0}
+        )
+        self.assertIn("Flights: 1,200.00 USD", result)
+        self.assertIn("Per Diem (4 days @ 100.00/day): 400.00 USD", result)
+        self.assertIn("Total Projected Expense: 1,600.00 USD", result)
 
 
 if __name__ == "__main__":

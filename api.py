@@ -21,9 +21,12 @@ from tracer import get_langfuse_callback
 
 
 def sanitize_for_cache(text: str) -> str:
-    """Strips conversational greetings (e.g. 'Hello Yasir,\n') so cached briefings are neutral."""
+    """Strips conversational greetings and 'To:' header lines so cached briefings are neutral."""
     cleaned = re.sub(
         r"^\s*(Hello|Hi|Hey|Dear)\b[^\n]*\n+", "", text, flags=re.IGNORECASE
+    )
+    cleaned = re.sub(
+        r"^\s*\**To:\**[^\n]*\n?", "", cleaned, flags=re.IGNORECASE | re.MULTILINE
     )
     return cleaned.strip()
 
@@ -167,8 +170,8 @@ def chat_endpoint(request: ChatRequest):
             detail="Synthesizer failed to generate an executive report.",
         )
 
-    # Only cache corporate policy lookups (universal facts); sanitize any personal greeting prefix
-    if workers_ran == {"policy_worker"}:
+    # Only cache Turn-1 corporate policy lookups (universal facts); sanitize personal headers
+    if first_turn and workers_ran == {"policy_worker"}:
         cache.store(
             request.message,
             sanitize_for_cache(final_briefing),
