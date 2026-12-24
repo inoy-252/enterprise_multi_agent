@@ -4,7 +4,6 @@ Architecture: The Supervisor-Worker Pattern
 Phase 1: Defining Specialist Workers and Domain-Isolated Tools
 """
 
-import re
 import sqlite3
 from typing import Literal
 
@@ -23,6 +22,7 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import create_react_agent
 from pydantic import BaseModel, Field
 
+from intent import REPLIES, classify_fast, has_number
 from policy_knowledge_base import search_policy_knowledge_base
 from tracer import get_langfuse_callback
 
@@ -153,26 +153,11 @@ def finance_node(state: MessagesState) -> dict:
     }
 
 
-policy_agent = create_react_agent(
-    llm,
-    tools=[search_company_policy],
-    prompt=(
-        "You are a specialized Corporate Travel Compliance Guard.\n"
-        "Your ONLY job is to verify company travel guidelines and per-diem caps using your tool.\n"
-        "CRITICAL RULE: Do NOT answer weather questions and do NOT calculate total trip budgets.\n"
-        "Only look up corporate policies using search_company_policy and report the verified policy rules."
-    ),
-)
-
-
 def policy_node(state: MessagesState) -> dict:
-    """Executes the policy agent and returns its findings tagged with its name."""
-    trimmed_state = {"messages": get_trimmed_history(state["messages"])}
-    result = policy_agent.invoke(trimmed_state)
-    last_message = result["messages"][-1]
-    return {
-        "messages": [HumanMessage(content=last_message.content, name="policy_worker")]
-    }
+    """Looks up corporate policy directly without spending extra ReAct LLM calls."""
+    query = latest_user_text(state["messages"])
+    result = search_company_policy.invoke({"query": query})
+    return {"messages": [HumanMessage(content=str(result), name="policy_worker")]}
 
 
 class EnterpriseState(MessagesState):
@@ -181,10 +166,21 @@ class EnterpriseState(MessagesState):
     next: str
     trip_profile: dict
     pending_workers: list[str]
+    intent: str
 
 
 class RoutePlan(BaseModel):
-    """Single-shot routing plan listing required workers in execution order."""
+    """Single-shot routing plan listing intent and required workers in execution order."""
+
+    intent: Literal["greeting", "chitchat_or_feedback", "in_scope", "out_of_scope"] = (
+        Field(
+            description=(
+                "Classify the latest user message: 'in_scope' ONLY for company policy, travel, "
+                "weather, or trip budgets; 'greeting' for hellos/thanks; 'chitchat_or_feedback' "
+                "for complaints or casual chat; 'out_of_scope' for recipes, math, coding, homework, or trivia."
+            )
+        )
+    )
 
     steps: list[Literal["travel_worker", "policy_worker", "finance_worker"]] = Field(
         default_factory=list,
@@ -197,8 +193,13 @@ SUPERVISOR_PROMPT = (
     "1. 'travel_worker': Researches destination weather forecasts and travel logistics.\n"
     "2. 'policy_worker': Checks company travel rules, per-diem limits, and approval policies.\n"
     "3. 'finance_worker': Calculates trip budgets, per-diem totals, and expense math.\n\n"
-    "Planning Rules (Return an ordered list of ONLY the workers required; return [] if none are needed):\n"
-    "- If the user's message is purely a greeting, introduction, off-topic, or out-of-scope, return [].\n"
+    "Scope Rules:\n"
+    "- ONLY company policy, travel, weather, and trip budgets are 'in_scope'.\n"
+    "- Recipes, math, coding, homework, essays, and trivia are 'out_of_scope'.\n"
+    "- Hellos, introductions, thanks, and goodbyes are 'greeting'.\n"
+    "- Complaints or casual chat about previous answers are 'chitchat_or_feedback'.\n\n"
+    "Planning Rules (when intent is 'in_scope', return an ordered list of ONLY required workers; "
+    "otherwise return []):\n"
     "- Include 'travel_worker' ONLY if destination weather or travel conditions are asked for.\n"
     "- Include 'policy_worker' if company policies, per-diem limits, or rules are asked for.\n"
     "- If flight costs or budget math calculations are asked for, include 'policy_worker' first, then 'finance_worker'.\n"
@@ -208,6 +209,14 @@ SUPERVISOR_PROMPT = (
 supervisor_chain = llm.with_structured_output(RoutePlan)
 
 WORKERS = {"travel_worker", "policy_worker", "finance_worker"}
+
+
+def latest_user_text(messages: list) -> str:
+    """Returns the text of the user's most recent message (ignoring worker notes)."""
+    for m in reversed(messages):
+        if isinstance(m, HumanMessage) and m.name is None:
+            return str(m.content)
+    return ""
 
 
 def workers_run_this_turn(messages: list) -> set:
@@ -222,80 +231,89 @@ def workers_run_this_turn(messages: list) -> set:
 
 
 def supervisor_node(state: EnterpriseState) -> dict:
-    """Plans required workers once per turn and steps through them without extra LLM calls."""
+    """Uses deterministic fast routing first, LLM routing for ambiguity, and skips synthesis on non-work intents."""
     done = workers_run_this_turn(state["messages"])
     pending = [
         w for w in state.get("pending_workers", []) if w in WORKERS and w not in done
     ]
 
-    # Step through remaining planned workers in pure Python (0 LLM calls)
+    # 1. Step through remaining planned workers in pure Python (0 LLM calls)
     if pending:
         return {"next": pending[0], "pending_workers": pending[1:]}
 
-    # All planned workers for this turn have already reported -> go straight to synthesizer
+    # 2. All planned workers finished for this turn
     if done:
+        if state.get("intent") == "mixed":
+            worker_notes = []
+            for m in reversed(state["messages"]):
+                if isinstance(m, HumanMessage) and m.name is None:
+                    break
+                if getattr(m, "name", None) in WORKERS:
+                    worker_notes.append(str(m.content))
+            worker_notes.reverse()
+            combined = "\n\n".join(worker_notes) + "\n\n" + REPLIES["out_of_scope"]
+            return {
+                "messages": [AIMessage(content=combined, name="executive_briefing")],
+                "next": "END",
+                "pending_workers": [],
+            }
         return {"next": "FINISH", "pending_workers": []}
 
-    trimmed = get_trimmed_history(state["messages"])
-    profile = state.get("trip_profile", {})
-    profile_context = (
-        f"\n\nCURRENT TRIP PROFILE (VERIFIED FACTS):\n{profile}" if profile else ""
-    )
-    system_instruction = SystemMessage(content=SUPERVISOR_PROMPT + profile_context)
+    # 3. New turn -> ask the fast receptionist FIRST (0 LLM calls)
+    latest_query = latest_user_text(state["messages"])
+    route = classify_fast(latest_query)
+    intent = route.intent
+    steps = list(route.required)
 
-    decision = supervisor_chain.invoke([system_instruction] + trimmed)
-    raw_steps = (
-        decision.get("steps", [])
-        if isinstance(decision, dict)
-        else getattr(decision, "steps", [])
-    )
-
-    # Preserve order while deduplicating and filtering invalid/completed workers
-    planned: list[str] = []
-    for step in raw_steps or []:
-        if step in WORKERS and step not in done and step not in planned:
-            planned.append(step)
-
-    # Deterministic Python safety net so policy/weather queries never skip required workers
-    latest_query = ""
-    for m in reversed(trimmed):
-        if isinstance(m, HumanMessage) and m.name is None:
-            latest_query = str(m.content).lower()
-            break
-
-    has_policy_code = bool(re.search(r"\b[a-z]{2,5}-\d{2,5}\b", latest_query))
-    has_policy_word = any(
-        k in latest_query
-        for k in (
-            "policy",
-            "policies",
-            "allowance",
-            "per-diem",
-            "per diem",
-            "lodging",
-            "hotel cap",
+    # 4. Ask Gemini router ONLY if unsure, in_scope, or mixed
+    if intent in (None, "in_scope", "mixed"):
+        trimmed = get_trimmed_history(state["messages"])
+        profile = state.get("trip_profile", {})
+        profile_context = (
+            f"\n\nCURRENT TRIP PROFILE (VERIFIED FACTS):\n{profile}" if profile else ""
         )
-    )
-    if (
-        (has_policy_code or has_policy_word)
-        and "policy_worker" not in done
-        and "policy_worker" not in planned
-    ):
-        planned.insert(0, "policy_worker")
+        system_instruction = SystemMessage(content=SUPERVISOR_PROMPT + profile_context)
+        try:
+            decision = supervisor_chain.invoke([system_instruction] + trimmed)
+            raw_steps = (
+                decision.get("steps", [])
+                if isinstance(decision, dict)
+                else getattr(decision, "steps", [])
+            )
+            llm_intent = (
+                decision.get("intent")
+                if isinstance(decision, dict)
+                else getattr(decision, "intent", None)
+            )
+            merged = [s for s in steps + list(raw_steps or []) if s in WORKERS]
+            steps = list(dict.fromkeys(merged))
+            if intent is None:
+                intent = llm_intent
+        except Exception:
+            intent = intent or "error"
 
-    if (
-        any(k in latest_query for k in ("weather", "forecast", "temperature"))
-        and "travel_worker" not in done
-        and "travel_worker" not in planned
-    ):
-        planned.append("travel_worker")
+        if steps and intent != "mixed":
+            intent = "in_scope"
 
-    if not re.search(r"\d+", latest_query):
-        planned = [step for step in planned if step != "finance_worker"]
+    # 5. Drop finance_worker if there is no real number (ignores policy codes like SEC-401)
+    if not has_number(latest_query):
+        steps = [s for s in steps if s != "finance_worker"]
 
-    if not planned:
-        return {"next": "FINISH", "pending_workers": []}
-    return {"next": planned[0], "pending_workers": planned[1:]}
+    # 6. Greeting / feedback / off-topic / empty plan -> fixed reply, skip synthesizer!
+    if intent not in ("in_scope", "mixed") or not steps:
+        text = REPLIES.get(
+            intent or "",
+            "Could you tell me what you'd like me to check regarding company policy, travel, weather, or trip budgets?",
+        )
+        return {
+            "messages": [AIMessage(content=text, name="executive_briefing")],
+            "next": "END",
+            "pending_workers": [],
+            "intent": intent or "unknown",
+        }
+
+    # 7. Start the first planned worker
+    return {"next": steps[0], "pending_workers": steps[1:], "intent": intent}
 
 
 SYNTHESIZER_PROMPT = (
@@ -349,6 +367,7 @@ builder.add_conditional_edges(
         "finance_worker": "finance_worker",
         "policy_worker": "policy_worker",
         "FINISH": "synthesizer",
+        "END": END,
     },
 )
 
@@ -397,6 +416,8 @@ if __name__ == "__main__":
             "messages": [HumanMessage(content=prompt)],
             "next": "",
             "trip_profile": {},
+            "pending_workers": [],
+            "intent": "",
         }
 
         for step_chunk in graph.stream(

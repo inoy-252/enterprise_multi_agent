@@ -8,6 +8,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field, field_validator
 
+from intent import classify_fast
 from multi_agent_supervisor import (
     WORKERS,
     EnterpriseState,
@@ -112,11 +113,13 @@ def chat_endpoint(request: ChatRequest):
         "callbacks": get_langfuse_callback(),
     }
     first_turn = is_new_thread(session_config)
+    route = classify_fast(request.message)
     policy_metadata = extract_policy_metadata(request.message)
-
+    
+    should_check_cache = first_turn and route.intent in (None, "in_scope")
     hit = (
         cache.lookup(request.message, filter_metadata=policy_metadata)
-        if first_turn
+        if should_check_cache
         else None
     )
 
@@ -147,9 +150,12 @@ def chat_endpoint(request: ChatRequest):
         "messages": [HumanMessage(content=request.message)],
         "next": "",
         "trip_profile": {},
+        "pending_workers": [],
+        "intent": "",
     }
     final_briefing = ""
     workers_ran = set()
+    state_intent = route.intent or ""
     try:
         for step_chunk in graph.stream(
             turn_state, config=session_config, stream_mode="updates"
@@ -157,6 +163,13 @@ def chat_endpoint(request: ChatRequest):
             for node_name in step_chunk.keys():
                 if node_name in WORKERS:
                     workers_ran.add(node_name)
+            if "supervisor" in step_chunk:
+                sup_update = step_chunk["supervisor"]
+                if sup_update.get("intent"):
+                    state_intent = sup_update["intent"]
+                if sup_update.get("messages"):
+                    last_msg = sup_update["messages"][-1]
+                    final_briefing = get_clean_text(last_msg.content)
             if "synthesizer" in step_chunk:
                 last_msg = step_chunk["synthesizer"]["messages"][-1]
                 final_briefing = get_clean_text(last_msg.content)
@@ -167,16 +180,17 @@ def chat_endpoint(request: ChatRequest):
     if not final_briefing:
         raise HTTPException(
             status_code=500,
-            detail="Synthesizer failed to generate an executive report.",
+            detail="Agent failed to generate a response.",
         )
 
-    # Only cache Turn-1 corporate policy lookups (universal facts); sanitize personal headers
-    if first_turn and workers_ran == {"policy_worker"}:
+    # Only cache Turn-1 pure corporate policy lookups (universal facts); sanitize personal headers
+    if first_turn and workers_ran == {"policy_worker"} and state_intent == "in_scope":
         cache.store(
             request.message,
             sanitize_for_cache(final_briefing),
             metadata=policy_metadata,
         )
+
     latency = round(time.time() - start_time, 4)
     return ChatResponse(
         response=final_briefing,

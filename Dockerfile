@@ -10,6 +10,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 # Copy application source code
 COPY multi_agent_supervisor.py .
+COPY intent.py .
 COPY semantic_cache.py .
 COPY qdrant_manager.py .
 COPY policy_knowledge_base.py .
