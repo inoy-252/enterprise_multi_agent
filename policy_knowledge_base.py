@@ -3,6 +3,7 @@ Enterprise Policy Knowledge Base
 Bridges QdrantHybridEngine into the Multi-Agent Swarm for Dual-Vector Policy Retrieval.
 """
 import os
+import re
 
 from hybrid_search_engine import QdrantHybridEngine
 from s3_storage import read_json_from_s3
@@ -80,7 +81,23 @@ def get_policy_engine() -> QdrantHybridEngine:
 def search_policy_knowledge_base(query: str, limit: int = 2) -> str:
     """Executes native hybrid search over corporate policies and formats text for LLM workers."""
     engine = get_policy_engine()
-    hits = engine.hybrid_search(query=query, limit=limit)
+    codes = list(dict.fromkeys(re.findall(r"\b[a-z]{2,5}-\d{2,5}\b", query.lower())))
+    if codes:
+        hits = []
+        seen = set()
+        for code in codes:
+            code_hits = engine.hybrid_search(
+                query=query,
+                limit=1,
+                filter_metadata={"policy_code": code},
+            )
+            for hit in code_hits:
+                key = hit.get("id", hit.get("title"))
+                if key not in seen:
+                    seen.add(key)
+                    hits.append(hit)
+    else:
+        hits = engine.hybrid_search(query=query, limit=limit)
     if not hits:
         return "No matching corporate policy found for this query."
 

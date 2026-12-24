@@ -8,32 +8,37 @@
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js" defer></script>
   <style>
     :root {
-      --bg-sidebar: #1b1a18;
-      --bg-canvas: #252422;
-      --bg-surface: #2f2e2b;
-      --bg-surface-hover: #383632;
-      --bg-user-bubble: #32312d;
-      --border: rgba(240, 238, 230, 0.09);
-      --border-strong: rgba(240, 238, 230, 0.16);
-      --text: #f0eee6;
-      --text-secondary: #c2beb3;
-      --text-muted: #989488;
-      --accent: #d97757;
-      --accent-hover: #c66748;
-      --accent-soft: rgba(217, 119, 87, 0.14);
-      --hit: #69b989;
-      --hit-soft: rgba(105, 185, 137, 0.14);
-      --miss: #d9a457;
-      --miss-soft: rgba(217, 164, 87, 0.14);
-      --danger: #e2726a;
-      --danger-soft: rgba(226, 114, 106, 0.12);
-      --sidebar-w: 276px;
-      --content-max: 780px;
+      --bg-sidebar: #09090d;
+      --bg-canvas: #0c0c12;
+      --bg-surface: #12121a;
+      --bg-surface-hover: #191924;
+      --bg-user-bubble: #181826;
+      --border: rgba(167, 139, 250, 0.12);
+      --border-strong: rgba(167, 139, 250, 0.22);
+      --text: #f3f2f8;
+      --text-secondary: #c4c2d4;
+      --text-muted: #9390a8;
+      --accent: #a78bfa;
+      --accent-solid: #8b5cf6;
+      --accent-hover: #7c3aed;
+      --accent-soft: rgba(139, 92, 246, 0.16);
+      --accent-glow: 0 2px 10px rgba(0, 0, 0, 0.4);
+      --cyan: #22d3ee;
+      --cyan-soft: rgba(34, 211, 238, 0.14);
+      --hit: #22d3ee;
+      --hit-soft: rgba(34, 211, 238, 0.14);
+      --miss: #a78bfa;
+      --miss-soft: rgba(167, 139, 250, 0.15);
+      --online: #34d399;
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.12);
+      --warn: #fbbf24;
+      --sidebar-w: 280px;
+      --content-max: 790px;
       --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
-      --shadow-composer: 0 8px 28px rgba(0, 0, 0, 0.28);
+      --shadow-composer: 0 10px 36px rgba(0, 0, 0, 0.55);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -51,27 +56,32 @@
     }
 
     ::selection {
-      background: rgba(217, 119, 87, 0.32);
-      color: var(--text);
+      background: rgba(139, 92, 246, 0.38);
+      color: #ffffff;
     }
 
-    /* Custom subtle scrollbars */
+    /* Subtle dark scrollbars */
     ::-webkit-scrollbar { width: 8px; height: 8px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb {
-      background: rgba(240, 238, 230, 0.14);
+      background: rgba(167, 139, 250, 0.16);
       border-radius: 999px;
       border: 2px solid transparent;
       background-clip: padding-box;
     }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(240, 238, 230, 0.24); background-clip: padding-box; border: 2px solid transparent; }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(167, 139, 250, 0.3);
+      background-clip: padding-box;
+      border: 2px solid transparent;
+    }
 
-    button, a, textarea { font-family: inherit; }
+    button, a, textarea, input { font-family: inherit; }
 
     button:focus-visible,
     a:focus-visible,
-    textarea:focus-visible {
-      outline: 2px solid var(--accent);
+    textarea:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--cyan);
       outline-offset: 2px;
     }
 
@@ -82,6 +92,7 @@
       height: 100dvh;
       overflow: hidden;
       position: relative;
+      background: var(--bg-canvas);
     }
 
     /* Sidebar */
@@ -112,24 +123,26 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 10px;
       min-width: 0;
     }
 
     .brand-mark {
-      width: 26px;
-      height: 26px;
-      border-radius: 7px;
-      background: var(--accent-soft);
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.24), rgba(34, 211, 238, 0.12));
+      border: 1px solid rgba(167, 139, 250, 0.34);
       color: var(--accent);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
     }
 
     .brand-name {
-      font-size: 0.9rem;
+      font-size: 0.91rem;
       font-weight: 600;
       color: var(--text);
       white-space: nowrap;
@@ -153,23 +166,30 @@
       flex-shrink: 0;
     }
     .icon-btn:hover:not(:disabled) {
-      background: rgba(240, 238, 230, 0.07);
+      background: rgba(167, 139, 250, 0.1);
       color: var(--text);
     }
     .icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .sidebar-actions {
-      padding: 4px 12px 12px;
+      padding: 4px 12px 10px;
       display: flex;
+      flex-direction: column;
       gap: 8px;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
     }
 
     .new-chat-btn {
       flex: 1;
       height: 36px;
-      border: 1px solid var(--border-strong);
+      border: 1px solid rgba(167, 139, 250, 0.35);
       border-radius: 10px;
-      background: var(--bg-surface);
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.14), rgba(18, 18, 26, 0.95));
       color: var(--text);
       font-size: 0.84rem;
       font-weight: 500;
@@ -178,13 +198,75 @@
       gap: 8px;
       padding: 0 12px;
       cursor: pointer;
-      transition: background 150ms var(--ease), border-color 150ms var(--ease);
+      transition: background 150ms var(--ease), border-color 150ms var(--ease), box-shadow 150ms var(--ease);
     }
     .new-chat-btn:hover:not(:disabled) {
-      background: var(--bg-surface-hover);
-      border-color: rgba(240, 238, 230, 0.24);
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.24), rgba(34, 211, 238, 0.08));
+      border-color: rgba(167, 139, 250, 0.62);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
     }
     .new-chat-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Custom Session ID Form */
+    .session-id-form {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .session-id-input {
+      flex: 1;
+      min-width: 0;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      padding: 0 10px;
+      transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
+    }
+    .session-id-input::placeholder {
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 0.76rem;
+    }
+    .session-id-input:focus {
+      outline: none;
+      border-color: rgba(34, 211, 238, 0.65);
+      outline: 2px solid rgba(34, 211, 238, 0.18);
+      outline-offset: 0;
+    }
+    .session-id-input:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .session-go-btn {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      background: var(--cyan-soft);
+      color: var(--cyan);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 150ms var(--ease), border-color 150ms var(--ease);
+    }
+    .session-go-btn:hover:not(:disabled) {
+      background: rgba(34, 211, 238, 0.22);
+      border-color: rgba(34, 211, 238, 0.65);
+    }
+    .session-go-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .session-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      padding: 0 2px;
+      min-height: 0;
+      line-height: 1.3;
+    }
+    .session-hint.ok { color: var(--cyan); }
 
     .sidebar-scroll {
       flex: 1;
@@ -192,65 +274,144 @@
       padding: 4px 12px 12px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
+    }
+
+    .side-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px 6px;
     }
 
     .side-group-title {
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 600;
       color: var(--text-muted);
-      padding: 0 8px 6px;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
     }
 
-    .prompt-list {
+    .side-count {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Sessions List */
+    .session-list {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 3px;
     }
 
-    .side-prompt {
-      width: 100%;
+    .session-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      padding: 2px 4px 2px 2px;
+      transition: background 150ms var(--ease), border-color 150ms var(--ease);
+    }
+    .session-item:hover {
+      background: rgba(167, 139, 250, 0.07);
+    }
+    .session-item.active {
+      background: linear-gradient(90deg, rgba(139, 92, 246, 0.2), rgba(18, 18, 26, 0.72));
+      border-color: rgba(167, 139, 250, 0.44);
+    }
+
+    .session-switch-btn {
+      flex: 1;
+      min-width: 0;
       border: none;
       background: transparent;
       color: var(--text-secondary);
-      font-size: 0.82rem;
-      text-align: left;
-      padding: 7px 8px;
-      border-radius: 8px;
+      padding: 6px 8px;
+      border-radius: 7px;
       cursor: pointer;
       display: flex;
       align-items: center;
       gap: 8px;
-      line-height: 1.3;
-      transition: background 150ms var(--ease), color 150ms var(--ease);
+      text-align: left;
+      font-size: 0.82rem;
     }
-    .side-prompt:hover:not(:disabled) {
-      background: rgba(240, 238, 230, 0.06);
+    .session-item.active .session-switch-btn {
       color: var(--text);
+      font-weight: 500;
     }
-    .side-prompt:disabled { opacity: 0.45; cursor: not-allowed; }
+    .session-switch-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    .prompt-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--text-muted);
+    .session-icon {
+      color: var(--text-muted);
       flex-shrink: 0;
-      opacity: 0.7;
+      display: inline-flex;
     }
-    .prompt-dot.cache {
-      background: var(--hit);
+    .session-item.active .session-icon { color: var(--accent); }
+
+    .session-meta {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .session-name {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.25;
+    }
+
+    .session-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+
+    .session-del-btn {
+      width: 26px;
+      height: 26px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.45;
+      flex-shrink: 0;
+      transition: opacity 140ms var(--ease), color 140ms var(--ease), background 140ms var(--ease);
+    }
+    .session-item:hover .session-del-btn,
+    .session-del-btn:focus-visible {
       opacity: 1;
     }
+    .session-del-btn:hover:not(:disabled) {
+      color: var(--danger);
+      background: var(--danger-soft);
+    }
+    .session-del-btn:disabled { opacity: 0.25; cursor: not-allowed; }
 
     /* Compact Telemetry List inside Sidebar */
     .telemetry-list {
       display: flex;
       flex-direction: column;
       border-top: 1px solid var(--border);
-      padding-top: 12px;
+      padding-top: 14px;
       gap: 2px;
+    }
+
+    .telemetry-list .side-group-title {
+      padding: 0 8px 6px;
     }
 
     .tel-row {
@@ -258,7 +419,7 @@
       align-items: baseline;
       justify-content: space-between;
       gap: 8px;
-      padding: 5px 8px;
+      padding: 4px 8px;
       font-size: 0.8rem;
     }
 
@@ -277,18 +438,22 @@
     .tel-sub {
       font-size: 0.75rem;
       color: var(--text-muted);
-      padding: 0 8px 4px;
+      padding: 2px 8px 4px;
     }
 
     .status-dot {
       width: 7px;
       height: 7px;
       border-radius: 50%;
-      background: var(--miss);
+      background: var(--warn);
       flex-shrink: 0;
     }
-    .status-dot.ok { background: var(--hit); }
-    .status-dot.err { background: var(--danger); }
+    .status-dot.ok {
+      background: var(--online);
+    }
+    .status-dot.err {
+      background: var(--danger);
+    }
 
     /* Sidebar Footer */
     .sidebar-foot {
@@ -312,10 +477,11 @@
     .thread-id {
       font-family: var(--font-mono);
       font-size: 0.76rem;
-      color: var(--text-secondary);
+      color: var(--cyan);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      max-width: 180px;
     }
 
     .foot-links {
@@ -341,41 +507,48 @@
       gap: 4px;
       transition: color 150ms var(--ease);
     }
-    .doc-link:hover { color: var(--text); }
+    .doc-link:hover { color: var(--cyan); }
 
     /* Backdrop for mobile sidebar */
     .backdrop {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.5);
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(2px);
       z-index: 25;
     }
     .backdrop.open { display: block; }
 
-    /* Main Workspace */
+    /* Main Workspace with restrained violet-cyan ambient glow */
     .main {
       flex: 1;
       min-width: 0;
       height: 100%;
       display: flex;
       flex-direction: column;
-      background: var(--bg-canvas);
+      background:
+        radial-gradient(640px 360px at 50% 38%, rgba(139, 92, 246, 0.12), rgba(34, 211, 238, 0.04) 48%, transparent 74%),
+        var(--bg-canvas);
       position: relative;
     }
 
     .topbar {
       height: 52px;
-      padding: 0 16px;
+      padding: 0 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       flex-shrink: 0;
       border-bottom: 1px solid transparent;
-      transition: border-color 180ms var(--ease);
+      transition: border-color 180ms var(--ease), background 180ms var(--ease);
     }
-    .topbar.scrolled { border-bottom-color: var(--border); }
+    .topbar.scrolled {
+      border-bottom-color: var(--border);
+      background: rgba(12, 12, 18, 0.85);
+      backdrop-filter: blur(8px);
+    }
 
     .topbar-left {
       display: flex;
@@ -405,11 +578,11 @@
 
     .model-tag {
       font-size: 0.75rem;
-      color: var(--text-muted);
-      padding: 4px 10px;
+      color: var(--text-secondary);
+      padding: 4px 11px;
       border-radius: 999px;
-      background: rgba(240, 238, 230, 0.04);
-      border: 1px solid var(--border);
+      background: rgba(18, 18, 26, 0.85);
+      border: 1px solid var(--border-strong);
       white-space: nowrap;
     }
 
@@ -432,7 +605,7 @@
       flex: 1;
     }
 
-    /* Welcome / Empty State (Claude-like centered canvas) */
+    /* Welcome / Empty State */
     .welcome {
       flex: 1;
       display: flex;
@@ -445,31 +618,33 @@
     }
 
     .welcome-mark {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      background: var(--accent-soft);
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.25), rgba(34, 211, 238, 0.14));
+      border: 1px solid rgba(167, 139, 250, 0.42);
       color: var(--accent);
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     }
 
     .welcome h1 {
       margin: 0;
-      font-family: var(--font-serif);
-      font-size: 2rem;
-      font-weight: 500;
-      letter-spacing: -0.02em;
-      line-height: 1.2;
+      font-family: var(--font-sans);
+      font-size: 2.05rem;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      line-height: 1.18;
       color: var(--text);
-      max-width: 18ch;
+      max-width: 19ch;
       text-wrap: balance;
     }
 
     .welcome-sub {
-      margin: -10px 0 0;
-      font-size: 0.9rem;
+      margin: -8px 0 0;
+      font-size: 0.91rem;
       color: var(--text-muted);
       max-width: 54ch;
     }
@@ -478,8 +653,8 @@
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 8px;
-      max-width: 660px;
+      gap: 9px;
+      max-width: 680px;
       margin-top: 6px;
     }
 
@@ -488,29 +663,43 @@
       color: var(--text-secondary);
       border: 1px solid var(--border-strong);
       border-radius: 999px;
-      padding: 8px 14px;
+      padding: 8px 15px;
       font-size: 0.82rem;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      transition: background 150ms var(--ease), color 150ms var(--ease), border-color 150ms var(--ease);
+      gap: 8px;
+      transition: background 150ms var(--ease), color 150ms var(--ease), border-color 150ms var(--ease), box-shadow 150ms var(--ease);
     }
     .starter-pill:hover:not(:disabled) {
       background: var(--bg-surface-hover);
       color: var(--text);
-      border-color: rgba(240, 238, 230, 0.28);
+      border-color: rgba(167, 139, 250, 0.62);
     }
     .starter-pill.cache-test {
-      border-color: rgba(105, 185, 137, 0.4);
-      color: #c8e6d4;
+      border-color: rgba(34, 211, 238, 0.42);
+      color: #cffafe;
+    }
+    .starter-pill.cache-test:hover:not(:disabled) {
+      border-color: rgba(34, 211, 238, 0.85);
     }
     .starter-pill:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .prompt-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+    .prompt-dot.cache {
+      background: var(--cyan);
+    }
 
     .demo-note {
       font-size: 0.78rem;
       color: var(--text-muted);
-      max-width: 56ch;
+      max-width: 58ch;
     }
 
     /* Message Rows */
@@ -537,7 +726,7 @@
       line-height: 1.5;
       white-space: pre-wrap;
       word-break: break-word;
-      border: 1px solid var(--border);
+      border: 1px solid rgba(167, 139, 250, 0.24);
     }
 
     .assistant-turn {
@@ -552,7 +741,8 @@
       width: 28px;
       height: 28px;
       border-radius: 8px;
-      background: var(--accent-soft);
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.22), rgba(34, 211, 238, 0.1));
+      border: 1px solid rgba(167, 139, 250, 0.34);
       color: var(--accent);
       display: inline-flex;
       align-items: center;
@@ -601,6 +791,7 @@
       font-family: var(--font-mono);
       font-size: 0.85em;
       background: var(--bg-sidebar);
+      color: var(--cyan);
       padding: 2px 6px;
       border-radius: 5px;
       border: 1px solid var(--border);
@@ -617,6 +808,7 @@
       background: none;
       border: none;
       padding: 0;
+      color: var(--text);
     }
     .assistant-content table {
       width: 100%;
@@ -634,10 +826,10 @@
       font-weight: 600;
     }
     .assistant-content tr:nth-child(even) td {
-      background: rgba(240, 238, 230, 0.025);
+      background: rgba(167, 139, 250, 0.03);
     }
 
-    /* Telemetry Strip (quiet, editorial — no heavy border boxes) */
+    /* Telemetry Strip */
     .telemetry-strip {
       margin-top: 12px;
       padding-top: 9px;
@@ -661,7 +853,7 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 2px 8px;
+      padding: 2px 9px;
       border-radius: 999px;
       font-size: 0.75rem;
       font-weight: 600;
@@ -670,10 +862,12 @@
     .run-badge.hit {
       background: var(--hit-soft);
       color: var(--hit);
+      border: 1px solid rgba(34, 211, 238, 0.28);
     }
     .run-badge.miss {
       background: var(--miss-soft);
       color: var(--miss);
+      border: 1px solid rgba(167, 139, 250, 0.28);
     }
 
     .lat-num {
@@ -681,7 +875,7 @@
       font-weight: 600;
     }
 
-    .speedup { color: var(--hit); font-weight: 500; }
+    .speedup { color: var(--cyan); font-weight: 500; }
 
     .matched-line {
       white-space: nowrap;
@@ -696,7 +890,7 @@
       max-width: 240px;
       height: 3px;
       border-radius: 999px;
-      background: rgba(240, 238, 230, 0.08);
+      background: rgba(167, 139, 250, 0.12);
       overflow: hidden;
     }
 
@@ -705,8 +899,8 @@
       border-radius: 999px;
       transition: width 260ms var(--ease);
     }
-    .lat-bar-fill.hit { background: var(--hit); }
-    .lat-bar-fill.miss { background: var(--miss); }
+    .lat-bar-fill.hit { background: linear-gradient(90deg, var(--cyan), #67e8f9); }
+    .lat-bar-fill.miss { background: linear-gradient(90deg, var(--accent-solid), var(--accent)); }
 
     /* Loading */
     .loading-row {
@@ -730,20 +924,20 @@
       background: var(--accent);
       animation: pulseDot 1.2s infinite ease-in-out;
     }
-    .pulse-dots span:nth-child(2) { animation-delay: 0.16s; }
+    .pulse-dots span:nth-child(2) { background: var(--cyan); animation-delay: 0.16s; }
     .pulse-dots span:nth-child(3) { animation-delay: 0.32s; }
     @keyframes pulseDot {
       0%, 80%, 100% { transform: scale(0.65); opacity: 0.35; }
       40% { transform: scale(1); opacity: 1; }
     }
 
-    /* Error Callout (full subtle border — no one-sided bar) */
+    /* Error Callout */
     .error-box {
       background: var(--danger-soft);
-      border: 1px solid rgba(226, 114, 106, 0.38);
+      border: 1px solid rgba(248, 113, 113, 0.38);
       border-radius: 12px;
       padding: 12px 14px;
-      color: #f3c4c0;
+      color: #fecaca;
       font-size: 0.88rem;
       display: flex;
       flex-direction: column;
@@ -768,7 +962,7 @@
     .composer-dock {
       padding: 8px 24px 18px;
       flex-shrink: 0;
-      background: var(--bg-canvas);
+      background: linear-gradient(to top, var(--bg-canvas) 65%, transparent);
     }
 
     .composer-wrap {
@@ -785,10 +979,11 @@
       flex-direction: column;
       gap: 8px;
       box-shadow: var(--shadow-composer);
-      transition: border-color 160ms var(--ease);
+      transition: border-color 180ms var(--ease), box-shadow 180ms var(--ease);
     }
     .composer:focus-within {
-      border-color: rgba(217, 119, 87, 0.55);
+      border-color: rgba(167, 139, 250, 0.72);
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.65);
     }
 
     .composer textarea {
@@ -803,7 +998,7 @@
       max-height: 180px;
       padding: 2px 4px 2px 0;
       outline: none;
-      caret-color: var(--accent);
+      caret-color: var(--cyan);
     }
     .composer textarea::placeholder { color: var(--text-muted); }
 
@@ -824,17 +1019,24 @@
       height: 34px;
       border: none;
       border-radius: 10px;
-      background: var(--accent);
+      background: linear-gradient(135deg, var(--accent-solid), var(--accent));
       color: #ffffff;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
       transition: background 150ms var(--ease), opacity 150ms var(--ease);
       flex-shrink: 0;
     }
-    .send-btn:hover:not(:disabled) { background: var(--accent-hover); }
-    .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .send-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, var(--accent-hover), var(--accent-solid));
+    }
+    .send-btn:disabled {
+      opacity: 0.38;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
 
     /* Responsive Mobile Drawer */
     @media (max-width: 820px) {
@@ -845,7 +1047,7 @@
         bottom: 0;
         margin-left: 0 !important;
         transform: translateX(-100%);
-        box-shadow: 12px 0 36px rgba(0, 0, 0, 0.45);
+        box-shadow: 12px 0 36px rgba(0, 0, 0, 0.7);
       }
       .app.mobile-nav-open .sidebar { transform: translateX(0); }
       .open-sidebar-btn { display: inline-flex; }
@@ -855,6 +1057,7 @@
       .welcome h1 { font-size: 1.55rem; }
       .user-bubble { max-width: 88%; }
       .composer-hint { font-size: 0.75rem; }
+      .session-del-btn { opacity: 0.85; }
     }
   </style>
 </head>
@@ -863,7 +1066,7 @@
     <div class="backdrop" id="backdrop" aria-hidden="true"></div>
 
     <!-- Left Sidebar -->
-    <aside class="sidebar" id="sidebar" aria-label="Workspace navigation and cache telemetry">
+    <aside class="sidebar" id="sidebar" aria-label="Sessions and cache telemetry">
       <div class="sidebar-head">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true">
@@ -882,48 +1085,47 @@
       </div>
 
       <div class="sidebar-actions">
-        <button id="new-session-btn" class="new-chat-btn" type="button">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"/>
-            <line x1="5" y1="12" x2="19" y2="12"/>
-          </svg>
-          <span>New session</span>
-        </button>
-        <button id="clear-chat-btn" class="icon-btn" type="button" title="Clear messages" aria-label="Clear messages">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="3 6 5 6 21 6"/>
-            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-            <path d="M10 11v6"/>
-            <path d="M14 11v6"/>
-          </svg>
-        </button>
+        <div class="action-row">
+          <button id="new-session-btn" class="new-chat-btn" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            <span>New session</span>
+          </button>
+          <button id="clear-chat-btn" class="icon-btn" type="button" title="Clear current chat messages" aria-label="Clear current chat messages">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+              <path d="M10 11v6"/>
+              <path d="M14 11v6"/>
+            </svg>
+          </button>
+        </div>
+
+        <form class="session-id-form" id="session-id-form" autocomplete="off">
+          <input
+            id="custom-session-input"
+            class="session-id-input"
+            type="text"
+            maxlength="40"
+            placeholder="Custom ID (e.g. tokyo-trip)"
+            aria-label="Custom session ID"
+          />
+          <button id="session-go-btn" class="session-go-btn" type="submit" title="Create or switch to this session ID">
+            Use
+          </button>
+        </form>
+        <div class="session-hint" id="session-hint" aria-live="polite"></div>
       </div>
 
       <div class="sidebar-scroll">
-        <nav aria-label="Quick prompts">
-          <div class="side-group-title">Quick prompts</div>
-          <div class="prompt-list" id="side-prompts">
-            <button class="side-prompt" type="button" data-prompt="What is our corporate policy SEC-401 for daily meal allowances?">
-              <span class="prompt-dot"></span>
-              <span>SEC-401 Meal caps</span>
-            </button>
-            <button class="side-prompt" type="button" data-prompt="What are the daily meal allowance limits under corporate policy SEC-401?">
-              <span class="prompt-dot cache" title="Semantic cache hit demo"></span>
-              <span>Rephrased SEC-401 (cache test)</span>
-            </button>
-            <button class="side-prompt" type="button" data-prompt="What are our corporate flight booking rules under SEC-402?">
-              <span class="prompt-dot"></span>
-              <span>SEC-402 Flight rules</span>
-            </button>
-            <button class="side-prompt" type="button" data-prompt="What is our corporate policy SEC-403 for hotel lodging caps?">
-              <span class="prompt-dot"></span>
-              <span>SEC-403 Hotel cap</span>
-            </button>
-            <button class="side-prompt" type="button" data-prompt="Plan a 3-day business trip to Tokyo and verify compliance with our corporate travel policies.">
-              <span class="prompt-dot"></span>
-              <span>Tokyo 3-day trip plan</span>
-            </button>
+        <nav aria-label="Saved sessions">
+          <div class="side-group-head">
+            <span class="side-group-title">Sessions</span>
+            <span class="side-count" id="session-count">0</span>
           </div>
+          <div class="session-list" id="session-list"></div>
         </nav>
 
         <section class="telemetry-list" aria-label="Cache and session telemetry">
@@ -945,7 +1147,7 @@
           </div>
           <div class="tel-sub" id="stat-vectors">Collection: enterprise_cache</div>
 
-          <div class="side-group-title" style="padding-top: 12px;">This session</div>
+          <div class="side-group-title" style="padding-top: 14px;">This session</div>
           <div class="tel-row">
             <span class="tel-label">Cache hits</span>
             <span class="tel-val" id="session-hits">0 / 0</span>
@@ -1029,13 +1231,16 @@
   </div>
 
   <script>
+    const STORAGE_KEY = "ema_browser_sessions_v1";
+
     const state = {
       threadId: "",
       inFlight: false,
+      hasMessages: false,
+      sessions: {},
       hits: [],
       misses: [],
       maxMissLatency: 0,
-      hasMessages: false,
     };
 
     const el = {
@@ -1052,7 +1257,12 @@
       sendBtn: document.getElementById("send-btn"),
       newSessionBtn: document.getElementById("new-session-btn"),
       clearChatBtn: document.getElementById("clear-chat-btn"),
-      sidePrompts: document.getElementById("side-prompts"),
+      sessionIdForm: document.getElementById("session-id-form"),
+      customSessionInput: document.getElementById("custom-session-input"),
+      sessionGoBtn: document.getElementById("session-go-btn"),
+      sessionHint: document.getElementById("session-hint"),
+      sessionList: document.getElementById("session-list"),
+      sessionCount: document.getElementById("session-count"),
       threadDisplay: document.getElementById("thread-display"),
       healthDot: document.getElementById("health-dot"),
       healthText: document.getElementById("health-text"),
@@ -1079,21 +1289,230 @@
       '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/>' +
       '<line x1="10.8" y1="7.2" x2="6.2" y2="16.8"/><line x1="13.2" y1="7.2" x2="17.8" y2="16.8"/></svg>';
 
-    function generateThreadId() {
+    const CHAT_SVG =
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+
+    const CLOSE_SVG =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
+    function generateShortId() {
+      let suffix = "";
       if (window.crypto && typeof window.crypto.randomUUID === "function") {
-        return "session-" + window.crypto.randomUUID().slice(0, 8);
+        suffix = window.crypto.randomUUID().slice(0, 4);
+      } else {
+        suffix = Math.random().toString(16).slice(2, 6);
       }
-      return "session-" + Math.random().toString(16).slice(2, 10);
+      let candidate = "chat-" + suffix;
+      while (state.sessions[candidate]) {
+        candidate = "chat-" + Math.random().toString(16).slice(2, 6);
+      }
+      return candidate;
     }
 
-    function initThread(forceNew = false) {
-      let tid = !forceNew ? sessionStorage.getItem("ema_thread_id") : null;
-      if (!tid) {
-        tid = generateThreadId();
-        sessionStorage.setItem("ema_thread_id", tid);
+    function slugifySessionId(raw) {
+      return String(raw || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 40);
+    }
+
+    let hintTimer = null;
+    function flashSessionHint(text, isOk = false) {
+      clearTimeout(hintTimer);
+      el.sessionHint.textContent = text;
+      el.sessionHint.className = isOk ? "session-hint ok" : "session-hint";
+      if (text) {
+        hintTimer = setTimeout(() => {
+          el.sessionHint.textContent = "";
+          el.sessionHint.className = "session-hint";
+        }, 2800);
       }
-      state.threadId = tid;
-      el.threadDisplay.textContent = tid;
+    }
+
+    function loadStore() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return null;
+        return parsed;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveStore() {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            activeId: state.threadId,
+            sessions: state.sessions,
+            hits: state.hits,
+            misses: state.misses,
+            maxMissLatency: state.maxMissLatency,
+          })
+        );
+      } catch {
+        // Ignore storage quota or private-mode restrictions
+      }
+    }
+
+    function ensureSessionRecord(id) {
+      if (!state.sessions[id]) {
+        state.sessions[id] = {
+          id,
+          updatedAt: Date.now(),
+          messages: [],
+        };
+      }
+      return state.sessions[id];
+    }
+
+    function getSortedSessions() {
+      return Object.values(state.sessions).sort(
+        (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)
+      );
+    }
+
+    function renderSessionList() {
+      const list = getSortedSessions();
+      el.sessionCount.textContent = String(list.length);
+      el.sessionList.innerHTML = "";
+
+      for (const s of list) {
+        const item = document.createElement("div");
+        item.className = "session-item" + (s.id === state.threadId ? " active" : "");
+
+        const switchBtn = document.createElement("button");
+        switchBtn.type = "button";
+        switchBtn.className = "session-switch-btn";
+        switchBtn.disabled = state.inFlight;
+        switchBtn.title = `Switch to session "${s.id}"`;
+
+        const iconSpan = document.createElement("span");
+        iconSpan.className = "session-icon";
+        iconSpan.setAttribute("aria-hidden", "true");
+        iconSpan.innerHTML = CHAT_SVG;
+
+        const meta = document.createElement("span");
+        meta.className = "session-meta";
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "session-name";
+        nameSpan.textContent = s.id;
+
+        const firstUserMsg = (s.messages || []).find((m) => m.role === "user");
+        const subSpan = document.createElement("span");
+        subSpan.className = "session-sub";
+        subSpan.textContent = firstUserMsg
+          ? firstUserMsg.text.slice(0, 30) + (firstUserMsg.text.length > 30 ? "..." : "")
+          : "New chat";
+
+        meta.appendChild(nameSpan);
+        meta.appendChild(subSpan);
+        switchBtn.appendChild(iconSpan);
+        switchBtn.appendChild(meta);
+
+        switchBtn.addEventListener("click", () => {
+          if (state.inFlight || s.id === state.threadId) return;
+          closeMobileNav();
+          switchToSession(s.id);
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "session-del-btn";
+        delBtn.disabled = state.inFlight;
+        delBtn.title = `Remove session "${s.id}" from list`;
+        delBtn.setAttribute("aria-label", `Remove session ${s.id}`);
+        delBtn.innerHTML = CLOSE_SVG;
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (state.inFlight) return;
+          deleteSession(s.id);
+        });
+
+        item.appendChild(switchBtn);
+        item.appendChild(delBtn);
+        el.sessionList.appendChild(item);
+      }
+    }
+
+    function updateThreadDisplay() {
+      el.threadDisplay.textContent = state.threadId;
+      el.threadDisplay.title = state.threadId;
+    }
+
+    function switchToSession(id, createdNew = false) {
+      const exists = Boolean(state.sessions[id]);
+      ensureSessionRecord(id);
+      state.threadId = id;
+      updateThreadDisplay();
+
+      const msgs = state.sessions[id].messages || [];
+      el.chatBox.innerHTML = "";
+      if (!msgs.length) {
+        renderWelcome();
+      } else {
+        state.hasMessages = true;
+        const firstUser = msgs.find((m) => m.role === "user");
+        const title = firstUser ? firstUser.text : id;
+        el.topbarTitle.textContent =
+          title.length > 42 ? title.slice(0, 42) + "..." : title;
+
+        for (const m of msgs) {
+          if (m.role === "user") {
+            appendUserBubble(m.text);
+          } else if (m.role === "assistant" && m.data) {
+            renderAssistantResponse(null, m.data);
+          }
+        }
+        scrollToBottom();
+      }
+
+      saveStore();
+      renderSessionList();
+
+      if (createdNew || !exists) {
+        flashSessionHint(`Opened "${id}"`, true);
+      } else {
+        flashSessionHint("");
+      }
+    }
+
+    function deleteSession(id) {
+      delete state.sessions[id];
+      const remaining = getSortedSessions();
+      if (id === state.threadId) {
+        const nextId = remaining.length ? remaining[0].id : generateShortId();
+        switchToSession(nextId, !remaining.length);
+      } else {
+        saveStore();
+        renderSessionList();
+      }
+    }
+
+    function initSessions() {
+      const saved = loadStore();
+      if (saved && saved.sessions && typeof saved.sessions === "object") {
+        state.sessions = saved.sessions;
+        state.hits = Array.isArray(saved.hits) ? saved.hits : [];
+        state.misses = Array.isArray(saved.misses) ? saved.misses : [];
+        state.maxMissLatency = Number(saved.maxMissLatency || 0);
+      }
+      updateSessionStats();
+
+      const preferred =
+        saved && saved.activeId && state.sessions[saved.activeId]
+          ? saved.activeId
+          : null;
+      const startId = preferred || generateShortId();
+      switchToSession(startId, false);
     }
 
     function isMobile() {
@@ -1138,7 +1557,7 @@
         '  <button class="starter-pill" type="button" data-prompt="What are our corporate flight booking rules under SEC-402?">SEC-402 Flight rules</button>' +
         '  <button class="starter-pill" type="button" data-prompt="Plan a 3-day business trip to Tokyo and verify compliance with our corporate travel policies.">Tokyo 3-day trip plan</button>' +
         "</div>" +
-        '<p class="demo-note">Tip: run SEC-401, click New session, then try the rephrased SEC-401 prompt to see a semantic cache hit.</p>';
+        '<p class="demo-note">Tip: run SEC-401, create a custom session ID on the left, then try the rephrased SEC-401 prompt to see a semantic cache hit.</p>';
 
       el.chatBox.appendChild(wrap);
     }
@@ -1345,7 +1764,9 @@
       el.sendBtn.disabled = busy || !el.promptInput.value.trim();
       el.newSessionBtn.disabled = busy;
       el.clearChatBtn.disabled = busy;
-      document.querySelectorAll("[data-prompt]").forEach((btn) => {
+      el.customSessionInput.disabled = busy;
+      el.sessionGoBtn.disabled = busy;
+      document.querySelectorAll("[data-prompt], .session-switch-btn, .session-del-btn").forEach((btn) => {
         btn.disabled = busy;
       });
     }
@@ -1392,6 +1813,13 @@
       closeMobileNav();
       ensureChatStarted(message);
       appendUserBubble(message);
+
+      const sessionRec = ensureSessionRecord(state.threadId);
+      sessionRec.messages.push({ role: "user", text: message });
+      sessionRec.updatedAt = Date.now();
+      saveStore();
+      renderSessionList();
+
       el.promptInput.value = "";
       el.promptInput.style.height = "auto";
       setBusy(true);
@@ -1436,6 +1864,21 @@
           state.misses.push(lat);
           state.maxMissLatency = Math.max(state.maxMissLatency, lat);
         }
+
+        sessionRec.messages.push({
+          role: "assistant",
+          data: {
+            response: data.response || "",
+            cached: Boolean(data.cached),
+            similarity: data.similarity,
+            matched_query: data.matched_query,
+            latency_seconds: lat,
+          },
+        });
+        sessionRec.updatedAt = Date.now();
+        saveStore();
+        renderSessionList();
+
         updateSessionStats();
         renderAssistantResponse(loader.row, data);
         refreshCacheStats();
@@ -1451,6 +1894,20 @@
         setBusy(false);
         el.promptInput.focus();
       }
+    }
+
+    function applyCustomSession(rawValue) {
+      const slug = slugifySessionId(rawValue);
+      if (!slug) {
+        flashSessionHint("Use letters, numbers, - or _");
+        el.customSessionInput.focus();
+        return false;
+      }
+      el.customSessionInput.value = "";
+      closeMobileNav();
+      switchToSession(slug, !state.sessions[slug]);
+      el.promptInput.focus();
+      return true;
     }
 
     function bindEvents() {
@@ -1472,29 +1929,39 @@
         el.sendBtn.disabled = state.inFlight || !el.promptInput.value.trim();
       });
 
-      el.sidePrompts.addEventListener("click", (e) => {
-        const btn = e.target.closest("[data-prompt]");
-        if (!btn || state.inFlight) return;
-        sendMessage(btn.getAttribute("data-prompt"));
-      });
-
       el.chatBox.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-prompt]");
         if (!btn || state.inFlight) return;
         sendMessage(btn.getAttribute("data-prompt"));
       });
 
+      el.sessionIdForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (state.inFlight) return;
+        applyCustomSession(el.customSessionInput.value);
+      });
+
       el.newSessionBtn.addEventListener("click", () => {
         if (state.inFlight) return;
+        const typed = el.customSessionInput.value.trim();
+        if (typed) {
+          applyCustomSession(typed);
+          return;
+        }
         closeMobileNav();
-        initThread(true);
-        renderWelcome();
-        el.promptInput.focus();
+        const newId = generateShortId();
+        switchToSession(newId, true);
+        el.customSessionInput.focus();
       });
 
       el.clearChatBtn.addEventListener("click", () => {
         if (state.inFlight) return;
         closeMobileNav();
+        const rec = ensureSessionRecord(state.threadId);
+        rec.messages = [];
+        rec.updatedAt = Date.now();
+        saveStore();
+        renderSessionList();
         renderWelcome();
         el.promptInput.focus();
       });
@@ -1510,8 +1977,7 @@
 
     window.addEventListener("DOMContentLoaded", () => {
       bindEvents();
-      initThread(false);
-      renderWelcome();
+      initSessions();
       el.sendBtn.disabled = true;
       refreshHealth();
       refreshCacheStats();

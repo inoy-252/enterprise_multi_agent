@@ -175,6 +175,43 @@ class TestCorporatePolicyKnowledgeBase(unittest.TestCase):
                 result, "No matching corporate policy found for this query."
             )
 
+    def test_search_policy_knowledge_base_filters_exact_policy_code(self):
+        """Verify single policy code queries filter strictly to that policy_code with limit=1."""
+        mock_engine = MagicMock()
+        mock_engine.hybrid_search.return_value = [
+            {
+                "id": 1,
+                "title": "Policy Rule SEC-401: Meals",
+                "content": "Tokyo cap is $100 USD/day.",
+            }
+        ]
+
+        with patch("policy_knowledge_base.get_policy_engine", return_value=mock_engine):
+            result = pkb.search_policy_knowledge_base(
+                "can you tell me about our company policy sec-401"
+            )
+            mock_engine.hybrid_search.assert_called_once_with(
+                query="can you tell me about our company policy sec-401",
+                limit=1,
+                filter_metadata={"policy_code": "sec-401"},
+            )
+            self.assertIn("SEC-401", result)
+            self.assertNotIn("FIN-501", result)
+
+    def test_search_policy_knowledge_base_multiple_policy_codes(self):
+        """Verify multi-code queries fetch each requested policy code exactly once."""
+        mock_engine = MagicMock()
+        mock_engine.hybrid_search.side_effect = [
+            [{"id": 1, "title": "Rule SEC-401", "content": "Meals."}],
+            [{"id": 3, "title": "Rule SEC-403", "content": "Hotels."}],
+        ]
+
+        with patch("policy_knowledge_base.get_policy_engine", return_value=mock_engine):
+            result = pkb.search_policy_knowledge_base("compare SEC-401 and SEC-403")
+            self.assertEqual(mock_engine.hybrid_search.call_count, 2)
+            self.assertIn("Rule SEC-401", result)
+            self.assertIn("Rule SEC-403", result)
+
 
 class TestBudgetCalculationGuard(unittest.TestCase):
     """Unit tests verifying calculate_trip_budget refuses missing or dummy inputs."""

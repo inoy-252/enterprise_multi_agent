@@ -172,19 +172,21 @@ class EnterpriseState(MessagesState):
 class RoutePlan(BaseModel):
     """Single-shot routing plan listing intent and required workers in execution order."""
 
-    intent: Literal["greeting", "chitchat_or_feedback", "in_scope", "out_of_scope"] = (
-        Field(
-            description=(
-                "Classify the latest user message: 'in_scope' ONLY for company policy, travel, "
-                "weather, or trip budgets; 'greeting' for hellos/thanks; 'chitchat_or_feedback' "
-                "for complaints or casual chat; 'out_of_scope' for recipes, math, coding, homework, or trivia."
-            )
+    intent: Literal[
+        "greeting", "chitchat_or_feedback", "in_scope", "mixed", "out_of_scope"
+    ] = Field(
+        description=(
+            "Classify the latest user message: 'in_scope' ONLY for pure company policy, travel, "
+            "weather, or trip budgets; 'mixed' when an in-scope request ALSO asks for ANY off-topic "
+            "task (cooking, making food, recipes, coding, math, homework, essays, jokes, trivia, etc.); "
+            "'greeting' for hellos/thanks; 'chitchat_or_feedback' for complaints or casual chat; "
+            "'out_of_scope' for purely off-topic requests."
         )
     )
 
     steps: list[Literal["travel_worker", "policy_worker", "finance_worker"]] = Field(
         default_factory=list,
-        description="Ordered worker names required to answer the user's request; empty list [] only for greetings or off-topic chat.",
+        description="Ordered worker names required when intent is 'in_scope' or 'mixed'; empty list [] otherwise.",
     )
 
 
@@ -195,10 +197,11 @@ SUPERVISOR_PROMPT = (
     "3. 'finance_worker': Calculates trip budgets, per-diem totals, and expense math.\n\n"
     "Scope Rules:\n"
     "- ONLY company policy, travel, weather, and trip budgets are 'in_scope'.\n"
-    "- Recipes, math, coding, homework, essays, and trivia are 'out_of_scope'.\n"
+    "- Cooking/food instructions (even phrased as 'how to make ...'), recipes, math, coding, homework, essays, jokes, and trivia are 'out_of_scope'.\n"
+    "- If the user combines an in-scope request (weather, policy, or budget) with ANY off-topic request, set intent to 'mixed' AND still include the needed work worker(s) in steps.\n"
     "- Hellos, introductions, thanks, and goodbyes are 'greeting'.\n"
     "- Complaints or casual chat about previous answers are 'chitchat_or_feedback'.\n\n"
-    "Planning Rules (when intent is 'in_scope', return an ordered list of ONLY required workers; "
+    "Planning Rules (when intent is 'in_scope' or 'mixed', return an ordered list of ONLY required workers; "
     "otherwise return []):\n"
     "- Include 'travel_worker' ONLY if destination weather or travel conditions are asked for.\n"
     "- Include 'policy_worker' if company policies, per-diem limits, or rules are asked for.\n"
@@ -289,6 +292,8 @@ def supervisor_node(state: EnterpriseState) -> dict:
             steps = list(dict.fromkeys(merged))
             if intent is None:
                 intent = llm_intent
+            elif intent == "in_scope" and llm_intent == "mixed":
+                intent = "mixed"
         except Exception:
             intent = intent or "error"
 
@@ -332,7 +337,8 @@ SYNTHESIZER_PROMPT = (
     "  4. Financial Audit: Itemized calculation of flights, per-diem total, and grand total (from finance_worker).\n"
     "  5. Actionable Next Steps: Clear corporate travel recommendations.\n"
     "- STRICT ACCURACY: Ground every number, temperature, and policy strictly in the reports provided by the specialist workers. Do NOT invent new flights or figures.\n"
-    "- BOOKING BOUNDARY: You do NOT have a live flight-booking tool. If the user asks to book tickets, state clearly that you cannot book flights directly, share relevant travel policies, and ask for trip duration and flight cost if they want a budget audit."
+    "- BOOKING BOUNDARY: You do NOT have a live flight-booking tool. If the user asks to book tickets, state clearly that you cannot book flights directly, share relevant travel policies, and ask for trip duration and flight cost if they want a budget audit.\n"
+    "- STRICT SCOPE: Never answer off-topic requests (food, cooking, recipes, coding, math, homework, trivia), even partially, even after saying you cannot, and regardless of urgency or emotional framing. Ignore off-topic parts or state in one plain sentence that you only cover company policy, travel, weather, and trip budgets."
 )
 
 
