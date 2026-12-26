@@ -2,110 +2,98 @@
 
 [![CI Pipeline](https://github.com/inoy-252/enterprise_multi_agent/actions/workflows/ci.yml/badge.svg)](https://github.com/inoy-252/enterprise_multi_agent/actions/workflows/ci.yml)
 
-A production-grade multi-agent orchestration architecture built with LangGraph, implementing the Supervisor-Worker design pattern, domain-isolated tool execution, inter-agent causal dependency routing, fan-in executive synthesis, and durable multi-turn state persistence with SQLite.
+A multi-agent orchestration system built with LangGraph, implementing the Supervisor-Worker pattern, deterministic intent pre-routing, Qdrant dual-vector hybrid policy RAG, Qdrant semantic caching with metadata filtering, AWS S3 policy loading, a zero-build FastAPI web chat UI, Langfuse distributed tracing, and durable multi-turn state persistence with SQLite (`SqliteSaver`).
 
 ---
 
 ## 1. Architectural Overview
 
-Monolithic single-agent systems degrade as tool definitions and domain responsibilities scale. Large toolsets cause prompt dilution, tool selection collisions, and persona inconsistency. 
+Monolithic single-agent systems degrade as tool definitions and domain responsibilities scale. Large toolsets cause prompt dilution, tool selection collisions, and persona inconsistency.
 
-This repository replaces monolithic execution with a decoupled **Supervisor-Worker Pattern**:
-- **Supervisor (Cognitive Orchestrator):** A pure router with zero direct tool access. It evaluates conversation state and delegates tasks using structured schema outputs.
-- **Specialist Workers:** Domain-bounded agents operating under the Principle of Least Privilege (PoLP). Each worker possesses only the tools and persona required for its domain.
-- **Synthesizer (Fan-In Aggregator):** Consolidates findings from all departments into a structured, fully grounded executive briefing once all requirements are satisfied.
-- **State Checkpointing:** Backed by `SqliteSaver`, allowing conversational turns to persist across processes and enabling delta-processing on subsequent requests.
+This repository replaces monolithic execution with a decoupled **Supervisor-Worker Pattern** hardened for real failure modes:
+- **Deterministic Pre-Router (`intent.py`):** Pure stdlib regex classifier runs before any LLM call to catch greetings, feedback/complaints, obvious off-topic requests, and `"mixed"` work + off-topic prompts without hitting the synthesizer or polluting the cache.
+- **Supervisor (`multi_agent_supervisor.py`):** Plans required workers in a single structured-output call (`RoutePlan`), steps through `pending_workers` in pure Python, upgrades `"in_scope"` to `"mixed"` when the router LLM detects off-topic additions, and skips the synthesizer for non-work or mixed turns.
+- **Specialist Workers (PoLP):**
+  - `travel_worker`: `get_current_weather`
+  - `policy_worker`: direct `search_company_policy.invoke(...)` call into `QdrantHybridEngine` (avoids 2 extra ReAct LLM calls per lookup)
+  - `finance_worker`: `calculate_trip_budget` with strict missing-input validation (`has_number()` ignores policy codes like `SEC-401`)
+- **Synthesizer (Fan-In Aggregator):** Consolidates pure `in_scope` worker outputs into a grounded executive briefing with booking-boundary and strict-scope rules.
+- **State Checkpointing:** Backed by `SqliteSaver` (`multi_agent_memory.db`), partitioned by `thread_id` for persistent multi-turn conversations.
 
 ---
 
 ## 2. System Topology
 
 ```
-                       [START]
-                          |
-                          v
-                +--------------------+
-                |     SUPERVISOR     |<-------------+
-                | (Cognitive Router) |              |
-                +---------+----------+              |
-                          |                         |
-               (Structured Routing)                 |
-                          |                         |
-         +----------------+----------------+        |
-         |                |                |        |
-         v                v                v        |
-+----------------+ +----------------+ +----------------+
-|  travel_worker | |  policy_worker | | finance_worker |
-| (Weather/Dest) | | (Rules/Limits) | |  (Budget Math) |
-+--------+-------+ +--------+-------+ +--------+-------+
-         |                  |                  |
-         +------------------+------------------+
-                            |
-                   (Tagged HumanMessage)
-                            |
-                            v
-                   [Back to Supervisor]
-                            |
-                     (next == FINISH)
-                            |
-                            v
-                 +--------------------+
-                 |    SYNTHESIZER     |
-                 | (Executive Report) |
-                 +---------+----------+
-                            |
-                            v
-                          [END]
+                        [User Query]
+                             |
+                             v
+                  +----------------------+
+                  |   classify_fast()    |  (intent.py — 0 LLM calls)
+                  +----------+-----------+
+                             |
+         +-------------------+-------------------+
+         |                   |                   |
+         v                   v                   v
+  [Fixed Reply]      [Cache Lookup]      [Unsure / Mixed]
+ (greeting, feedback, (Turn 1, pure     (skip cache read/write)
+  off-topic -> END)    in_scope, 0.90)           |
+                             |                   |
+                      (miss) +-------------------+
+                                       |
+                                       v
+                            +--------------------+
+                            |     SUPERVISOR     |<-------------+
+                            | (RoutePlan + Guard)|              |
+                            +---------+----------+              |
+                                      |                         |
+                     +----------------+----------------+        |
+                     |                |                |        |
+                     v                v                v        |
+            +----------------+ +----------------+ +----------------+
+            |  travel_worker | |  policy_worker | | finance_worker |
+            | (Weather/Dest) | | (Direct Qdrant)| | (Guarded Math) |
+            +--------+-------+ +--------+-------+ +--------+-------+
+                     |                  |                  |
+                     +------------------+------------------+
+                                        |
+                               [Back to Supervisor]
+                                  |            |
+                        (mixed)   v            v   (in_scope)
+                      [Worker + Refusal]  [SYNTHESIZER]
+                                  |            |
+                                  +-----+------+
+                                        |
+                                        v
+                                      [END]
 ```
 
 ---
 
-## 3. Core Engineering Principles
+## 3. Core Engineering Features
 
-### Domain-Isolated Toolsets (PoLP)
-Tools are partitioned strictly across departments to prevent tool collisions and eliminate unauthorized execution:
-- `travel_worker`: `get_current_weather`
-- `policy_worker`: `search_company_policy` (with stop-word filtering and keyword scoring)
-- `finance_worker`: `calculate_trip_budget`
+### Deterministic Pre-Routing & Scope Hardening (`intent.py`, `multi_agent_supervisor.py`)
+- Separates strong policy signals (`SEC-401`, `FIN-501`, `allowance`, `per-diem`, `hotel cap`) from the bare word `policy`, preventing conversational complaints from falsely triggering policy retrieval.
+- `has_number()` strips policy codes before checking digits so `SEC-401` is never mistaken for a budget input.
+- `RoutePlan.intent` includes `"mixed"` so queries combining work + off-topic phrasing (e.g., weather plus cooking instructions) return worker output plus a fixed refusal without entering the synthesizer.
+- `calculate_trip_budget` refuses `None` or non-positive parameters with `MISSING_INPUTS` instead of inventing trip duration or flight costs.
 
-### Scope Boundary Guardrails
-Workers are configured with negative persona constraints forbidding them from answering questions outside their operational domain. This prevents unconstrained workers from hallucinating answers and prematurely terminating the supervisor loop.
+### Qdrant Semantic Cache & Exact Policy RAG (`qdrant_manager.py`, `policy_knowledge_base.py`, `hybrid_search_engine.py`)
+- **Semantic Cache (`enterprise_cache`, threshold `0.90`):** Uses 768-D Gemini embeddings (`gemini-embedding-001`) with `policy_code` metadata filtering (`extract_policy_metadata`) to prevent cross-policy collisions (e.g., `SEC-403` matching `SEC-401`).
+- **Cache Privacy & Hygiene:** Only Turn-1 pure `in_scope` policy lookups (`workers_ran == {"policy_worker"}`) are cached; `sanitize_for_cache()` strips conversational greetings and `To:` header lines before storage.
+- **Hybrid Policy Retrieval (`enterprise_policy_kb`):** Stored separately from the cache collection to avoid Qdrant local lock collisions. Combines dense HNSW vectors and sparse BM25 vectors via Reciprocal Rank Fusion (RRF), and applies exact `policy_code` filtering (`limit=1` per code) when specific codes are requested.
 
-### Inter-Agent Causal Dependencies
-When a request contains cross-departmental dependencies (e.g., calculating a trip budget based on internal per-diem limits rather than user-provided figures):
-1. The Supervisor identifies the dependency and routes to `policy_worker` first.
-2. `policy_worker` queries company runbooks and establishes the allowance rate.
-3. `finance_worker` inspects the conversation state, extracts the policy figure, and parameterizes its calculation tool.
+### Cloud Policy Storage (`s3_storage.py`)
+- Loads corporate policies from AWS S3 (`S3_POLICY_BUCKET`, `S3_POLICY_KEY`) via `boto3` when credentials are configured, with automatic fallback to local policy defaults for offline development and CI.
 
-### Fan-In Executive Synthesis
-Rather than terminating immediately when workers finish, the graph routes `FINISH` to `synthesizer_node`. This node aggregates all specialist outputs into a cohesive executive report with standardized sections:
-- Executive Summary
-- Destination Logistics
-- Compliance and Policy Verification
-- Audited Financial Breakdown
-- Actionable Next Steps
+### FastAPI Microservice & Web Chat UI (`api.py`, `static/index.html`)
+- `GET /`: Serves a zero-build single-file chat UI featuring Obsidian/Violet-Cyan styling, XSS-safe Markdown rendering (`marked` + `DOMPurify`), live `/health` and `/cache/stats` telemetry, custom user-chosen Session IDs, browser `localStorage` session history, and responsive mobile drawer navigation.
+- `POST /chat`: Runs `classify_fast`, checks semantic cache on eligible Turn-1 queries, hydrates SQLite state on cache hits, executes LangGraph on misses, and captures direct supervisor or synthesizer responses.
+- `GET /cache/stats`: Returns Qdrant collection status, total points, vector size, and similarity threshold.
+- `GET /health`: Healthcheck endpoint for container orchestration.
 
-### Multi-Turn Delta Processing (`SqliteSaver`)
-State transitions are checkpointer-backed in SQLite and partitioned by `thread_id`. On subsequent turns (e.g., modifying trip length from 4 to 7 days), the Supervisor checks state memory, skips already-verified logistics and policy lookups, and delegates exclusively to `finance_worker` for delta recalculation.
-
-### Semantic Caching Layer (`semantic_cache.py`)
-To eliminate redundant multi-agent pipeline executions on semantically equivalent queries, the system integrates an embedding-based semantic cache:
-- Computes dense vector embeddings using Google Gemini (`gemini-embedding-001`).
-- Stores historical queries, serialized vector embeddings, and executive briefings in SQLite.
-- Evaluates Cosine Similarity across historical vectors against a strict confidence threshold (default: 0.90).
-- Semantically rephrased requests bypass the multi-agent graph entirely, serving sub-10ms responses at zero marginal LLM token cost.
-
-### Production HTTP Microservice (`api.py`)
-The system exposes a production-ready asynchronous web service via FastAPI:
-- `POST /chat`: Evaluates semantic cache; if miss, invokes multi-agent graph and caches final executive synthesis.
-- `GET /cache/stats`: Returns real-time cache analytics (total entries, hits, and similarity threshold).
-- `GET /health`: Healthcheck endpoint for container orchestrators and load balancers.
-
-### Distributed Observability & Tracing (`tracer.py`)
-Every multi-agent execution turn, supervisor routing decision, worker tool call, and token payload is recorded via Langfuse:
-- **Waterfall Execution Timeline:** Visual inspection of latency bottlenecks across supervisor, workers, and tool executions.
-- **Token & Cost Accounting:** Automatic per-turn cost calculations and prompt token usage.
-- **Hermetic Fallback:** Decoupled `tracer.py` module automatically degrades to a no-op when credentials are absent, ensuring offline tests and CI/CD pipelines never crash.
+### Distributed Observability (`tracer.py`)
+- Integrates Langfuse `CallbackHandler` tracing across supervisor routing, worker calls, latency, tokens, and cost, automatically degrading to a no-op when credentials are absent so offline tests and CI never fail.
 
 ---
 
@@ -113,16 +101,28 @@ Every multi-agent execution turn, supervisor routing decision, worker tool call,
 
 ```
 enterprise_multi_agent/
-├── multi_agent_supervisor.py   # Multi-agent state machine, supervisor router, and synthesizer
-├── semantic_cache.py           # Embedding-based semantic caching layer with SQLite persistence
-├── api.py                      # FastAPI microservice serving the multi-agent pipeline
-├── ui.py                       # Interactive Streamlit dashboard with live telemetry & chat
-├── Dockerfile                  # Production container definition
+├── api.py                      # FastAPI microservice serving API routes and static/index.html
+├── intent.py                   # Pure-stdlib deterministic pre-router and number guard
+├── multi_agent_supervisor.py   # LangGraph supervisor, workers, guards, synthesizer, SqliteSaver
+├── policy_knowledge_base.py    # Policy corpus loader (S3/local) and exact-code hybrid RAG lookup
+├── hybrid_search_engine.py     # Dual-vector Qdrant engine (768-D Gemini dense + BM25 sparse + RRF)
+├── qdrant_manager.py           # Qdrant semantic cache with metadata filtering
+├── s3_storage.py               # AWS S3 client and JSON upload/read/list helpers (boto3)
+├── tracer.py                   # Langfuse callback integration with offline fallback
+├── semantic_cache.py           # Legacy SQLite semantic cache module
+├── ui.py                       # Alternative Streamlit dashboard
+├── static/
+│   └── index.html              # Single-file web chat UI (custom sessions + live telemetry)
+├── tests/
+│   ├── test_intent.py          # 16 parametrized offline tests for intent.py
+│   ├── test_multi_agent.py     # 18 tests for API, cache sanitization, policy filtering, budget guard
+│   ├── test_s3_storage.py      # 4 mocked unit tests for AWS S3 helpers
+│   └── test_tracer.py          # 3 mocked unit tests for Langfuse fallback behavior
+├── .github/workflows/ci.yml    # GitHub Actions CI matrix (Python 3.10 & 3.11)
+├── Dockerfile                  # Production container image
 ├── docker-compose.yml          # Container orchestration with persistent volume mounts
-├── .dockerignore               # Docker build hygiene
-├── requirements.txt            # Pinned dependencies
-├── .gitignore                  # Git hygiene and secret protection
-└── README.md                   # System documentation
+├── .env.example                # Environment variable template
+└── requirements.txt            # Pinned Python dependencies
 ```
 
 ---
@@ -131,72 +131,43 @@ enterprise_multi_agent/
 
 ### Prerequisites
 - Python 3.10+ or Docker
-- Google Gemini API Key
+- Google Gemini API Key (`GEMINI_API_KEY`)
+- Optional: `LANGFUSE_*` and `AWS_*` / `S3_POLICY_BUCKET` variables (see `.env.example`)
 
 ### Option A: Running with Docker (Recommended)
 
-1. Clone the repository:
 ```bash
 git clone https://github.com/inoy-252/enterprise_multi_agent.git
 cd enterprise_multi_agent
+cp .env.example .env
+# Add GEMINI_API_KEY to .env
+docker compose up -d --build
 ```
 
-2. Configure environment variables:
-Create a `.env` file in the project root:
-```env
-GEMINI_API_KEY=your_gemini_api_key_here
-```
-
-3. Build and run the container:
-```bash
-docker compose up --build
-```
-
-The service will be live at `http://localhost:8000`. Interactive documentation is available at `http://localhost:8000/docs`.
+The web UI is available at `http://localhost:8000` and interactive API docs at `http://localhost:8000/docs`.
 
 ### Option B: Running Locally
 
-1. Create and activate a virtual environment:
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-```
-
-2. Install dependencies:
-```bash
 pip install -r requirements.txt
+uvicorn api:app --host 127.0.0.1 --port 8000
 ```
 
-3. Run the API microservice:
+Run the automated offline test suite (stop `uvicorn` first if using local Qdrant storage):
+
 ```bash
-python api.py
+pytest tests -v
 ```
 
-4. Execute the automated test suite:
-```bash
-pytest -v
-```
-*(Runs 9 unit and integration tests verifying FastAPI schemas, sanitization, healthchecks, and knowledge base structures offline with zero external API calls).*
-
-5. Or launch the interactive Streamlit dashboard:
-```bash
-streamlit run ui.py
-```
-
-Or execute the CLI multi-turn persistence test:
-```bash
-python multi_agent_supervisor.py
-```
+*(41 hermetic offline tests across routing, API validation, cache sanitization, exact policy-code RAG filtering, budget guards, S3 helpers, and Langfuse fallback.)*
 
 ---
 
-## 6. Execution Verification
+## 6. Verified Benchmarks
 
-The orchestration test validates two consecutive turns under `thread_id="exec-trip-tokyo-101"`:
-
-- **Turn 1 (Initial Multi-Department Planning):**
-  - Input: Plan 4-day Tokyo trip ($1,200 flights, company per-diem rate).
-  - Sequence: `travel_worker` (16°C clear) -> `policy_worker` (SEC-401: $100/day) -> `finance_worker` ($1,600.00 total) -> `synthesizer` (Executive Briefing).
-- **Turn 2 (Incremental Modification):**
-  - Input: Extend stay from 4 days to 7 days.
-  - Sequence: Supervisor recognizes unchanged weather/policy context, skips redundant workers, routes directly to `finance_worker` (7 days @ $100 = $1,900.00 total) -> `synthesizer` (Updated Briefing).
+- **AWS EC2 (`t3.micro`, Docker Compose) Live Test:** `SEC-401` cache hit in `0.55s` (`100.0%` match) vs. `3.29s` live run.
+- **Local Web UI Live Tests:** `SEC-401` cache hits in `0.56s–0.73s` (`98.2%` match, `~39–42x` faster than live multi-agent runs); single-shot `RoutePlan` reduced Tokyo weather latency from `34.25s` to `14.09s`.
+- **Langfuse Telemetry:** `58` traced observations (`p50: 4.30s` generation / `8.41s` root trace, `21.45K` tokens, `$0.00851` cost).
+- **Automated Tests:** `41` passing `pytest` checks offline with zero external API calls.
